@@ -53,8 +53,9 @@ uv run ruff format --check .
 actionlint
 ```
 
-`actionlint` reads `.github/workflows/`; it exits non-zero when a workflow is malformed or a pinned
-`uses:` does not match its version comment.
+`actionlint` validates workflow syntax and expressions under `.github/workflows/`.
+Review action commit pins and version comments against upstream when updating
+those references.
 
 ## Typecheck
 
@@ -77,8 +78,8 @@ This repository's own blocking gate. `--github` is required here: the three `COR
 criteria are `github-api`, and an offline `--check` exits `3` by design rather than claiming a pass.
 
 ```bash
-export GH_TOKEN="$(gh auth token --user ActInfInstitute)"
-uv run python scripts/check_readiness.py \
+gh auth status --hostname github.com
+uv run --frozen python scripts/check_readiness.py \
   --repo ActiveInferenceInstitute/.github --path . --check --github
 ```
 
@@ -88,20 +89,11 @@ A report (never a gate) for any repository, using its working-copy path:
 uv run python scripts/check_readiness.py --repo OWNER/REPO --path PATH_TO_REPO --json
 ```
 
-The fleet report needs the configured scope table supplied explicitly; the checker never enumerates
-the GitHub organization:
-
-```bash
-uv run python scripts/check_readiness.py --all --scope /path/to/scope.tsv --json
-```
-
-Determinism is part of the contract: two `--json` runs on one commit must be byte-identical.
-
-```bash
-uv run python scripts/check_readiness.py --all --scope /path/to/scope.tsv --json > /tmp/ledger-a.json
-uv run python scripts/check_readiness.py --all --scope /path/to/scope.tsv --json > /tmp/ledger-b.json
-diff /tmp/ledger-a.json /tmp/ledger-b.json
-```
+Fleet reports take an operator-provided scope table and checkout root. Use the
+[private report procedure](docs/reference/ledger.md#building-it) to run them.
+For a determinism check, write two `--json` reports from the same commit and
+configuration into the same private directory and compare their bytes with
+`cmp -s`. Use the same `--today` date for both waiver evaluations.
 
 ## Conventions
 

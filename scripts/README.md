@@ -9,18 +9,18 @@ pinned in `uv.lock`; see [`../docs/reference/checker.md`](../docs/reference/chec
 | `check_readiness.py` | Evaluates the criterion catalogue against one repository (`--repo`) or a fleet (`--all`), as a report or a blocking gate. |
 | `build_public_ledger.py` | Builds `../standards/public-ledger.json` from a fleet report and the scope table, refusing any private repository name. |
 | `check_ledger_boundary.py` | The `boundary` command: scans a ledger against the scope table and fails on any private name or URL, quoted or not. |
+| `audit_required_contexts.py` | Compares required default-branch checks with workflow and adoption contracts. |
 
 ## Common invocations
 
 ```bash
-uv run python scripts/check_readiness.py --repo OWNER/REPO --path PATH --json
-uv run python scripts/check_readiness.py --all --scope /path/to/scope.tsv --root /Volumes/GitVault --json
-uv run python scripts/build_public_ledger.py --report /tmp/fleet.json --scope /path/to/scope.tsv --out ../standards/public-ledger.json
-uv run python scripts/check_ledger_boundary.py --ledger ../standards/public-ledger.json --scope /path/to/scope.tsv
+uv run --frozen python scripts/check_readiness.py --repo OWNER/REPO --path PATH --json
+uv run --frozen python scripts/check_ledger_boundary.py \
+  --ledger standards/public-ledger.json --scope /path/to/private/scope.tsv
 ```
 
-Raw fleet reports include private scope identities; deterministic output is not
-automatically safe to commit. Keep reports and scope private. Publish only the
+Follow the [fleet report and ledger procedure](../docs/reference/ledger.md#building-it)
+for an explicit checkout root and private temporary output. Publish the
 generated ledger after boundary admission against the same scope.
 
 `check_ledger_boundary.py` imports `build_public_ledger` as a sibling module
@@ -31,6 +31,5 @@ generated ledger after boundary admission against the same scope.
 The suite lives in `../tests/`; run it with `uv run pytest -q`. Do not generate or download
 fixtures here — every test is offline by design.
 
-> `audit_required_contexts.py` and its dedicated test are absent from the current
-> repository. They are not available tooling or existing test coverage.
-> Required-context naming still depends on the hosted canary and adoption contracts.
+`tests/test_audit_required_contexts.py` exercises the required-context auditor.
+Hosted required-context naming still depends on the canary and adoption contracts.
