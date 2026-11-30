@@ -17,6 +17,7 @@ The focused offline suite covers:
 | `tests/test_check_readiness.py` | evaluation kinds, determinism, statuses and waivers; unavailable discovery/YAML, indexed licenses, decimal thresholds and catalogue regex errors |
 | `tests/test_public_ledger.py` | shared scope parsing, duplicate/case admission, private-name refusal and invalid-count errors |
 | `tests/test_inverse_policy.py` | violating peers in either order, all-clean and absent inputs, and nonblocking inverse criteria |
+| `tests/test_audit_required_contexts.py` | required-context coverage and comparison against captured rules and workflow definitions |
 
 No test needs the network. The `github-api` kind is exercised through an injected client, so the
 suite never calls GitHub. If a change needs a live API to test, it is not testable here and the
@@ -30,9 +31,9 @@ uv run ruff format --check .
 actionlint
 ```
 
-`actionlint` reads `.github/workflows/` and exits non-zero when a workflow is malformed or a
-pinned `uses:` disagrees with its version comment. It must stay clean; `ORG-ACTIONLINT` measures
-it.
+`actionlint` validates workflow syntax and expressions under `.github/workflows/`.
+The org tier runs it through `ORG-REUSABLE-WORKFLOWS`. Review workflow action
+pins and version comments against upstream when updating those references.
 
 ## Typecheck
 
@@ -48,9 +49,12 @@ This repository is measured against the `org` tier. `--github` is required for a
 answer: the `CORE-INHERIT-*` criteria are `github-api`, so an offline `--check` exits `3` by
 design rather than claiming a pass.
 
+Verify that your active `gh` session can read the GitHub organization and this
+repository. The checker uses that session for the live reads.
+
 ```bash
-export GH_TOKEN="$(gh auth token --user ActInfInstitute)"
-uv run python scripts/check_readiness.py \
+gh auth status --hostname github.com
+uv run --frozen python scripts/check_readiness.py \
   --repo ActiveInferenceInstitute/.github --path . --check --github
 ```
 

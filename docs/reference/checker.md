@@ -10,19 +10,23 @@ page is the operator view.
 
 ```bash
 # Single repository: a report (no gate)
-uv run python scripts/check_readiness.py \
+uv run --frozen python scripts/check_readiness.py \
   --repo ActiveInferenceInstitute/.github --path . --json
 
 # Single repository: the blocking gate (exit codes below)
-uv run python scripts/check_readiness.py \
+uv run --frozen python scripts/check_readiness.py \
   --repo OWNER/REPO --path PATH_TO_REPO --check
 
-# The whole fleet, from a scope table
-uv run python scripts/check_readiness.py --all --scope /path/to/scope.tsv --root /Volumes/GitVault --json
-
-# Enable the github-api criteria (needs an authenticated gh)
-uv run python scripts/check_readiness.py --repo OWNER/REPO --path PATH --github
+# Enable the github-api criteria with the active authenticated gh account
+gh auth status --hostname github.com
+uv run --frozen python scripts/check_readiness.py --repo OWNER/REPO --path PATH --github
 ```
+
+For a fleet run, pass the operator’s scope TSV with `--scope` and the checkout
+directory those paths resolve from with `--root`. Follow the
+[private report and ledger commands](ledger.md#building-it) to capture the raw
+output before reviewing or publishing a ledger. `--github` uses `gh`'s existing
+authentication to read the configured endpoints.
 
 | Flag | Meaning |
 | --- | --- |
@@ -30,7 +34,7 @@ uv run python scripts/check_readiness.py --repo OWNER/REPO --path PATH --github
 | `--path PATH` | the working copy to measure; required with `--repo` |
 | `--all` | evaluate every scope row; requires `--scope` |
 | `--scope PATH` | the scope TSV (`repo<TAB>rel`) used by `--all` |
-| `--root PATH` | root the scope's relative paths resolve against (default `/Volumes/GitVault`) |
+| `--root PATH` | checkout root for `--all`; pass the root for your scope table. The CLI defaults to `/Volumes/GitVault` when omitted. |
 | `--standard PATH` | alternate catalogue; defaults to the in-repository `standards/tiers.yaml` |
 | `--tier TIER` | override the tier for a single-repository run |
 | `--json` | emit deterministic JSON instead of the human report |

@@ -34,9 +34,9 @@ decisions" because tightening them is a policy choice, not a bug.
 
 ## Environment prerequisites
 
-- [ ] The blocking gate needs a token: `--github` reads the three `CORE-INHERIT-*`
-      `github-api` criteria, and an offline `--check` exits `3` by design. Use
-      `GH_TOKEN="$(gh auth token --user ActInfInstitute)"`.
+- [ ] The blocking gate needs an authenticated `gh` session with read access.
+      `--github` reads the three `CORE-INHERIT-*` criteria. An offline `--check`
+      exits `3` by design. See the [readiness commands](docs/guides/testing.md#readiness-the-repositorys-own-gate).
 - [ ] The fleet report and the ledger need the owner's **scope table** (a `repo<TAB>rel` TSV over
       the vault). It is configuration, not repository content, and is deliberately not committed
       here. `build_public_ledger.py` and `check_ledger_boundary.py` cannot run without it.
