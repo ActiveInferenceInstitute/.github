@@ -11,20 +11,36 @@ URL or content may appear in it.
 
 ## Building it
 
-```bash
-# 1. Measure the fleet into a report (needs the scope table and each working copy)
-uv run python scripts/check_readiness.py --all --scope /path/to/scope.tsv --root /Volumes/GitVault --json > /tmp/fleet-report.json
+Run from this repository’s root. Set `scope` to the operator’s private scope
+table and `checkout_root` to the directory its `rel` paths are relative to.
+The raw fleet report contains private identities and criterion evidence. The
+subshell stores it in a fresh operator-only temporary directory, keeps it
+out of terminal output, and removes it when the commands finish.
 
-# 2. Build the ledger from that report
-uv run python scripts/build_public_ledger.py \
-  --report /tmp/fleet-report.json \
-  --scope /path/to/scope.tsv \
-  --out standards/public-ledger.json
+```bash
+scope=/path/to/private/scope.tsv
+checkout_root=/path/to/checkouts
+(
+  set -eu
+  umask 077
+  report_dir=$(mktemp -d "${TMPDIR:-/tmp}/aii-readiness.XXXXXX")
+  trap 'rm -f -- "$report_dir/fleet-report.json"; rmdir -- "$report_dir"' EXIT
+
+  uv run --frozen python scripts/check_readiness.py \
+    --all --scope "$scope" --root "$checkout_root" --json \
+    > "$report_dir/fleet-report.json"
+  uv run --frozen python scripts/build_public_ledger.py \
+    --report "$report_dir/fleet-report.json" --scope "$scope" \
+    --out standards/public-ledger.json
+)
 ```
 
 Exit `0` means the ledger was written (or printed with no `--out`). Exit `2` means a usage,
 scope or report error — including a boundary violation, which refuses to write rather than
-publishing a leak.
+publishing a leak. Keep the scope table and any retained raw report in storage
+only the operator can access. Run these commands where only the operator can
+see error output, since a diagnostic can name a scope entry. Review the
+generated `standards/public-ledger.json` before publishing it.
 
 ## Schema
 
@@ -52,9 +68,9 @@ and repository-URL checks are case-insensitive.
 pattern. The wider gate is:
 
 ```bash
-uv run python scripts/check_ledger_boundary.py \
+uv run --frozen python scripts/check_ledger_boundary.py \
   --ledger standards/public-ledger.json \
-  --scope /path/to/scope.tsv
+  --scope /path/to/private/scope.tsv
 ```
 
 It scans the ledger against the scope table and fails on **any** occurrence of a private
