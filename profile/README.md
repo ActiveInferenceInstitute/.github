@@ -1,6 +1,26 @@
 # Active Inference Institute
 
+[![Website](https://img.shields.io/badge/Website-activeinference.institute-0b5fff)](https://activeinference.institute/)
+[![YouTube](https://img.shields.io/badge/YouTube-@ActiveInference-ff0000?logo=youtube&logoColor=white)](https://www.youtube.com/@ActiveInference/)
+[![Discord](https://img.shields.io/badge/Discord-join-5865f2?logo=discord&logoColor=white)](https://discord.activeinference.institute)
+[![Newsletter](https://img.shields.io/badge/Newsletter-subscribe-ff6719?logo=substack&logoColor=white)](https://newsletter.activeinference.institute/)
+[![Donate](https://img.shields.io/badge/Donate-support-2ea44f)](https://donate.activeinference.institute/)
+[![Open content: CC BY 4.0](https://img.shields.io/badge/open%20content-CC%20BY%204.0-lightgrey)](https://creativecommons.org/licenses/by/4.0/)
+[![Topic: active-inference](https://img.shields.io/badge/topic-active--inference-blue)](https://github.com/topics/active-inference)
+
 **Act. Infer. Serve.** A volunteer-led, participatory open science 501(c)(3) nonprofit supporting education, research, training, and applications of **Active Inference** and the **Free Energy Principle**.
+
+## At a glance
+
+| | |
+| --- | --- |
+| **Who we are** | Volunteer-led, participatory open science 501(c)(3) nonprofit |
+| **Mission** | Education, research, training, and applications of Active Inference and the Free Energy Principle |
+| **Motto** | Act. Infer. Serve. |
+| **Canonical site** | [activeinference.institute](https://activeinference.institute/) |
+| **Open content license** | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless a repository states otherwise |
+| **Ways to help** | [Contribute](https://activeinference.institute/get-involved/), [volunteer in a Working Group](https://github.com/ActiveInferenceInstitute/Working_Groups), [donate](https://donate.activeinference.institute/) |
+
 
 > [!TIP]
 > **New to Active Inference?** Begin with [Start](https://activeinferenceinstitute.github.io/Start/), then join the community on [Discord](https://discord.activeinference.institute). **Building something?** Jump to [Software and libraries](#software-and-libraries) or [Theory, formal methods, and models](#theory-formal-methods-and-models).
@@ -137,6 +157,26 @@ flowchart LR
 | [Symposium](https://github.com/ActiveInferenceInstitute/Symposium) | Applied Active Inference Symposium program and publishing |
 | [.github](https://github.com/ActiveInferenceInstitute/.github) | Organization profile and community-health files |
 | [Bots](https://github.com/ActiveInferenceInstitute/Bots), [Active_Inference_Un0](https://github.com/ActiveInferenceInstitute/Active_Inference_Un0) | Placeholder repositories; scope to be defined |
+
+## Frequently asked questions
+
+**What is Active Inference?**  
+A framework, grounded in the Free Energy Principle, that describes perception, learning, and action as inference: agents act to reduce uncertainty and keep their predictions consistent with what they sense.
+
+**What does the Institute do?**  
+It runs open education, research, and software projects, produces the Active Inference Journal and the Applied Active Inference Symposium, and supports volunteer Working Groups.
+
+**Where do I start as a beginner?**  
+Use [Start](https://activeinferenceinstitute.github.io/Start/), then the [courses](https://github.com/ActiveInferenceInstitute/courses) and the [textbook group materials](https://github.com/ActiveInferenceInstitute/fundamentals).
+
+**Which library should I use to run models?**  
+[pymdp](https://github.com/infer-actively/pymdp) is the upstream Python library; the Institute also maintains [cognitive](https://github.com/ActiveInferenceInstitute/cognitive), [ActiveBlockference](https://github.com/ActiveInferenceInstitute/ActiveBlockference), and the [GNN](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation) notation toolchain.
+
+**How do I cite or reuse Institute work?**  
+Check the repository README and any `CITATION.cff` or `LICENSE` file; open content is CC BY 4.0 with attribution.
+
+**How do I report a security issue?**  
+See [SECURITY.md](https://github.com/ActiveInferenceInstitute/.github/blob/main/SECURITY.md).
 
 ## For agents and automated tools
 
