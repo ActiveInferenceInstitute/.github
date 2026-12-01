@@ -1,47 +1,102 @@
 # Active Inference Institute
 
-**Act. Infer. Serve.**
+**Act. Infer. Serve.** A volunteer-led, participatory open science 501(c)(3) nonprofit supporting education, research, training, and applications of **Active Inference** and the **Free Energy Principle**.
 
-A volunteer-led, participatory open science 501(c)(3) nonprofit supporting education, research, training, and applications of Active Inference and the Free Energy Principle.
+[Website](https://activeinference.institute/) · [Get involved](https://activeinference.institute/get-involved/) · [YouTube](https://www.youtube.com/@ActiveInference/) · [Discord](https://discord.activeinference.institute) · [Newsletter](https://newsletter.activeinference.institute/) · [Knowledge base](https://obsidian.activeinference.institute) · [Donate](https://donate.activeinference.institute/)
 
-[Website](https://activeinference.institute/) · [YouTube](https://www.youtube.com/@ActiveInference/) · [Discord](https://discord.activeinference.institute) · [Newsletter](https://newsletter.activeinference.institute/) · [Knowledge base](https://obsidian.activeinference.institute) · [Get involved](https://activeinference.institute/get-involved/) · [Donate](https://donate.activeinference.institute/)
+## New here? Three ways in
 
-## Start here
+| If you want to... | Go to |
+| --- | --- |
+| Learn Active Inference from scratch | [Start](https://activeinferenceinstitute.github.io/Start/), [courses](https://github.com/ActiveInferenceInstitute/courses), [Step_By_Step_Active_Inference](https://github.com/ActiveInferenceInstitute/Step_By_Step_Active_Inference) |
+| Run or build with Active Inference code | [pymdp](https://github.com/ActiveInferenceInstitute/pymdp), [cognitive](https://github.com/ActiveInferenceInstitute/cognitive), [Generalized_Notation_Notation](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation) |
+| Join the community and contribute | [Discord](https://discord.activeinference.institute), [Working_Groups](https://github.com/ActiveInferenceInstitute/Working_Groups), [Get involved](https://activeinference.institute/get-involved/) |
+
+## Learn
 
 | Repository | What it is |
 | --- | --- |
-| [Start](https://activeinferenceinstitute.github.io/Start/) | Orientation to the Institute and to Active Inference |
+| [Start](https://github.com/ActiveInferenceInstitute/Start) | Personalized orientation to Active Inference and the Free Energy Principle ([site](https://activeinferenceinstitute.github.io/Start/)) |
 | [courses](https://github.com/ActiveInferenceInstitute/courses) | Open curriculum for Active Inference education, K-12 through PhD |
-| [fundamentals](https://github.com/ActiveInferenceInstitute/fundamentals) | Materials and code for *Fundamentals of Active Inference* (Namjoshi) |
-| [ActiveInferenceCategoryTheory](https://github.com/ActiveInferenceInstitute/ActiveInferenceCategoryTheory) | Self-paced curriculum connecting Active Inference and Category Theory |
+| [fundamentals](https://github.com/ActiveInferenceInstitute/fundamentals) | Materials and code for the *Fundamentals of Active Inference* textbook group ([site](https://activeinferenceinstitute.github.io/fundamentals/)) |
+| [Step_By_Step_Active_Inference](https://github.com/ActiveInferenceInstitute/Step_By_Step_Active_Inference) | Runnable, step-by-step course built on Generalized Notation Notation |
+| [Parr_et_al_2022_ActInf_Textbook](https://github.com/ActiveInferenceInstitute/Parr_et_al_2022_ActInf_Textbook) | Reading-group study materials for Parr, Pezzulo and Friston's textbook |
+| [ActiveInferenceCategoryTheory](https://github.com/ActiveInferenceInstitute/ActiveInferenceCategoryTheory) | Self-paced curriculum connecting Active Inference and category theory |
+| [ActiveInferenceImplementations](https://github.com/ActiveInferenceInstitute/ActiveInferenceImplementations) | Educational Jupyter notebooks on probabilistic and active inference |
+| [Active_Skillference](https://github.com/ActiveInferenceInstitute/Active_Skillference) | Micro-learning platform for Active Inference and the Free Energy Principle |
 
-## Research software
+## Software and libraries
 
 | Repository | What it is |
 | --- | --- |
-| [Generalized_Notation_Notation](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation) | Specifying, checking, rendering, executing, and visualizing Active Inference state-space models |
+| [pymdp](https://github.com/ActiveInferenceInstitute/pymdp) | Fork of the Python Active Inference library for Markov Decision Processes (upstream: [infer-actively/pymdp](https://github.com/infer-actively/pymdp)) |
+| [pymcp](https://github.com/ActiveInferenceInstitute/pymcp) | Exposes PyMDP to AI agents and applications over the Model Context Protocol |
 | [cognitive](https://github.com/ActiveInferenceInstitute/cognitive) | Knowledge base and Python package for discrete and continuous Active Inference |
-| [ActiveBlockference](https://github.com/ActiveInferenceInstitute/ActiveBlockference) | Python library for discrete Active Inference experiments in radCAD and cadCAD |
-| [Active_InferAnts](https://github.com/ActiveInferenceInstitute/Active_InferAnts) | Multi-agent Active Inference framework inspired by ant colonies |
-| [GEO_INFER](https://github.com/ActiveInferenceInstitute/GEO_INFER) | Geospatial inference monorepo |
+| [ActiveBlockference](https://github.com/ActiveInferenceInstitute/ActiveBlockference) | Discrete Active Inference experiments in radCAD and cadCAD |
+| [ActInf_RxInfer](https://github.com/ActiveInferenceInstitute/ActInf_RxInfer) | Julia project connecting Active Inference with RxInfer.jl |
+| [Active_InferAnts](https://github.com/ActiveInferenceInstitute/Active_InferAnts) | Multi-language Active Inference framework with ant-colony-inspired agents |
+| [ants](https://github.com/ActiveInferenceInstitute/ants) | Fork: MDP-based simulation of ant-colony foraging in a T-maze |
 | [CEREBRUM](https://github.com/ActiveInferenceInstitute/CEREBRUM) | Case-Enabled Reasoning Engine with Bayesian Representations for Unified Modeling |
+| [GEO_INFER](https://github.com/ActiveInferenceInstitute/GEO_INFER) | Geospatial inference monorepo |
+| [COGANT](https://github.com/ActiveInferenceInstitute/COGANT) | Deterministic translation of Python, JavaScript and TypeScript codebases ([site](https://activeinferenceinstitute.github.io/COGANT/)) |
+| [Biofirm](https://github.com/ActiveInferenceInstitute/Biofirm) | Installable Python package for reproducible ecological control and bioregional modeling |
+| [NoOrg](https://github.com/ActiveInferenceInstitute/NoOrg) | Typed TypeScript runtime for coordinating executable agents with durable task state |
+| [ATLAS](https://github.com/ActiveInferenceInstitute/ATLAS) | Adaptive Thinking and Learning Architecture System |
+| [Garden-of-Iris](https://github.com/ActiveInferenceInstitute/Garden-of-Iris) | Experimental toolkit for Iris, a collective-intelligence language model |
 
-## Knowledge and publishing
+## Theory, formal methods, and models
 
 | Repository | What it is |
 | --- | --- |
-| [ActiveInferenceJournal](https://github.com/ActiveInferenceInstitute/ActiveInferenceJournal) | Transcripts, metadata, captions, and translations from the Institute's video library |
+| [Generalized_Notation_Notation](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation) | Methods for specifying, checking, rendering, executing and verifying Active Inference models (GNN) |
+| [fep_formal](https://github.com/ActiveInferenceInstitute/fep_formal) | Catalog of formally verified (Lean) theorems spanning the Free Energy Principle |
+| [active_inference_language_model](https://github.com/ActiveInferenceInstitute/active_inference_language_model) | AILM: a fully explicit discrete language stack in pymdp |
+| [active_inference_battleship](https://github.com/ActiveInferenceInstitute/active_inference_battleship) | GNN-based Active Inference for Battleship, with a playable dashboard |
+| [policy_entanglement](https://github.com/ActiveInferenceInstitute/policy_entanglement) | Mean-field deformation framework for multi-stream policy ensembles |
+| [on_policy_distillation](https://github.com/ActiveInferenceInstitute/on_policy_distillation) | On-policy distillation formalized as Active Inference |
+| [FEP_Evolution](https://github.com/ActiveInferenceInstitute/FEP_Evolution) | Recovering classical evolutionary ecology from generative models |
+| [Active_Fedference](https://github.com/ActiveInferenceInstitute/Active_Fedference) | Robust federated Active Inference research |
+| [active_inference_power](https://github.com/ActiveInferenceInstitute/active_inference_power) | Statistical-power simulation suite for adaptive studies |
+| [active_fractal_rabbit](https://github.com/ActiveInferenceInstitute/active_fractal_rabbit) | Closed-loop Active Inference research scaffold |
+
+## Knowledge, ontology, and research tools
+
+| Repository | What it is |
+| --- | --- |
 | [Active_Inference_Ontology](https://github.com/ActiveInferenceInstitute/Active_Inference_Ontology) | Controlled vocabulary of Active Inference and Free Energy Principle terms |
-| [AEOS](https://github.com/ActiveInferenceInstitute/AEOS) | Active Entity Ontology for Science |
-| [Symposium](https://github.com/ActiveInferenceInstitute/Symposium) | Applied Active Inference Symposium program and publishing tools |
-| [Journal_Utilities](https://github.com/ActiveInferenceInstitute/Journal_Utilities) | Tools for producing Active Inference Journal content |
+| [AEOS](https://github.com/ActiveInferenceInstitute/AEOS) | Portable, forkable ontology for active and informational entities |
+| [Knowledge-Engineering](https://github.com/ActiveInferenceInstitute/Knowledge-Engineering) | Archive of research inputs and literature searches |
+| [act_inf_metaanalysis](https://github.com/ActiveInferenceInstitute/act_inf_metaanalysis) | Computational meta-analysis of the Active Inference literature |
+| [Research-Discovery-Engine](https://github.com/ActiveInferenceInstitute/Research-Discovery-Engine) | Prototypes for exploring scientific knowledge as structured data |
+| [ISSS](https://github.com/ActiveInferenceInstitute/ISSS) | Pipeline that discovers, downloads and archives documents |
 
-Browse [all repositories](https://github.com/orgs/ActiveInferenceInstitute/repositories).
+## Journal and publishing
 
-## Contribute
+| Repository | What it is |
+| --- | --- |
+| [ActiveInferenceJournal](https://github.com/ActiveInferenceInstitute/ActiveInferenceJournal) | Transcripts, metadata, captions and translations from the Active Inference Journal ([site](https://activeinferenceinstitute.github.io/ActiveInferenceJournal/)) |
+| [Journal_Utilities](https://github.com/ActiveInferenceInstitute/Journal_Utilities) | Utilities and documentation for producing Journal content |
+| [GEN24](https://github.com/ActiveInferenceInstitute/GEN24) / [gen25](https://github.com/ActiveInferenceInstitute/gen25) | Pipelines and documentation for generated domain-introduction content |
 
-Everyone is welcome. Read the [contributing guide](https://github.com/ActiveInferenceInstitute/.github/blob/main/CONTRIBUTING.md) and [code of conduct](https://github.com/ActiveInferenceInstitute/.github/blob/main/CODE_OF_CONDUCT.md), then open an issue or pull request on any repository, or join us on [Discord](https://discord.activeinference.institute).
+## Institute operations
 
-The Institute runs volunteer, internship, mentorship, fellowship, partnership, philanthropy, and grant [programs](https://activeinference.institute/programs/).
+| Repository | What it is |
+| --- | --- |
+| [aii-org](https://github.com/ActiveInferenceInstitute/aii-org) | Organizational website ([activeinference.org](https://activeinference.org/)) |
+| [institute_website](https://github.com/ActiveInferenceInstitute/institute_website) | Multilingual public resource hub ([activeinference.institute](https://activeinference.institute/)) |
+| [Working_Groups](https://github.com/ActiveInferenceInstitute/Working_Groups) | Working Group charter and operating procedures |
+| [Symposium](https://github.com/ActiveInferenceInstitute/Symposium) | Applied Active Inference Symposium program and publishing |
+| [.github](https://github.com/ActiveInferenceInstitute/.github) | Organization profile and community-health files |
+| [Bots](https://github.com/ActiveInferenceInstitute/Bots), [Active_Inference_Un0](https://github.com/ActiveInferenceInstitute/Active_Inference_Un0) | Placeholder repositories; scope to be defined |
 
-Contact: [blanket@activeinference.institute](mailto:blanket@activeinference.institute)
+## For agents and automated tools
+
+- Canonical site: <https://activeinference.institute/>. Organization site: <https://activeinference.org/>.
+- All repositories are listed above and are discoverable through the GitHub topic `active-inference` (<https://github.com/topics/active-inference>).
+- Open content is licensed CC BY 4.0 unless a repository states otherwise; code licenses (MIT, GPL) are stated in each repository's `LICENSE` and README.
+- Each repository's README is its source of truth; start there before reading code.
+- Security reports: see [SECURITY.md](https://github.com/ActiveInferenceInstitute/.github/blob/main/SECURITY.md). Contributing: see [CONTRIBUTING.md](https://github.com/ActiveInferenceInstitute/.github/blob/main/CONTRIBUTING.md).
+
+## Contact
+
+[blanket@activeinference.institute](mailto:blanket@activeinference.institute) · [Bluesky](https://bsky.app/profile/activeinference.bsky.social) · [LinkedIn](https://www.linkedin.com/company/active-inference/) · [X](https://x.com/InferenceActive)
