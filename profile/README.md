@@ -12,6 +12,30 @@
 | Run or build with Active Inference code | [pymdp](https://github.com/ActiveInferenceInstitute/pymdp), [cognitive](https://github.com/ActiveInferenceInstitute/cognitive), [Generalized_Notation_Notation](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation) |
 | Join the community and contribute | [Discord](https://discord.activeinference.institute), [Working_Groups](https://github.com/ActiveInferenceInstitute/Working_Groups), [Get involved](https://activeinference.institute/get-involved/) |
 
+## How the repositories fit together
+
+```mermaid
+flowchart LR
+  OPS["Institute operations<br/>Working_Groups, Symposium, websites"] --> LEARN
+  LEARN["Learn<br/>Start, courses, fundamentals"] --> THEORY
+  LEARN --> SOFT["Software<br/>pymdp, cognitive, pymcp"]
+  THEORY["Theory and formal methods<br/>GNN, fep_formal"] --> SOFT
+  SOFT --> APPS["Applications<br/>GEO_INFER, Active_InferAnts, COGANT, Biofirm"]
+  THEORY --> KNOW["Knowledge and ontology<br/>Active_Inference_Ontology, AEOS, meta-analysis"]
+  KNOW --> JOURNAL["Journal and publishing<br/>ActiveInferenceJournal"]
+  OPS --> JOURNAL
+```
+
+## How to take part
+
+```mermaid
+flowchart LR
+  A["Discover<br/>Website, YouTube, Newsletter"] --> B["Learn<br/>Start, courses, textbook groups"]
+  B --> C["Join<br/>Discord, Working Groups"]
+  C --> D["Contribute<br/>Issues and pull requests"]
+  D --> E["Publish<br/>Journal, Symposium, open repos"]
+```
+
 ## Learn
 
 | Repository | What it is |
