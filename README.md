@@ -75,6 +75,10 @@ client). The fleet report and the ledger need the owner's scope table and are no
 a bare checkout; the readiness gate needs `--github` with an authenticated token because the
 `CORE-INHERIT-*` criteria are API reads.
 
+## License
+
+This repository is released under the [MIT License](LICENSE). The community-health files it provides (Code of Conduct, Contributing, Security, Support) apply by default to every Active Inference Institute repository that does not define its own.
+
 ## InstituteOS sidecar
 
 This repository carries a committed [`.aii/`](.aii/README.md) sidecar with curated
