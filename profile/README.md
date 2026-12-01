@@ -2,7 +2,32 @@
 
 **Act. Infer. Serve.** A volunteer-led, participatory open science 501(c)(3) nonprofit supporting education, research, training, and applications of **Active Inference** and the **Free Energy Principle**.
 
+> [!TIP]
+> **New to Active Inference?** Begin with [Start](https://activeinferenceinstitute.github.io/Start/), then join the community on [Discord](https://discord.activeinference.institute). **Building something?** Jump to [Software and libraries](#software-and-libraries) or [Theory, formal methods, and models](#theory-formal-methods-and-models).
+
 [Website](https://activeinference.institute/) · [Get involved](https://activeinference.institute/get-involved/) · [YouTube](https://www.youtube.com/@ActiveInference/) · [Discord](https://discord.activeinference.institute) · [Newsletter](https://newsletter.activeinference.institute/) · [Knowledge base](https://obsidian.activeinference.institute) · [Donate](https://donate.activeinference.institute/)
+
+## What we work on
+
+```mermaid
+mindmap
+  root((Active Inference Institute))
+    Education
+      Courses and textbook groups
+      Orientation and micro-learning
+    Research
+      Formal methods and Lean proofs
+      Generative-model notation (GNN)
+      Meta-analysis and ontology
+    Software
+      Agents and simulation
+      Geospatial and ecological tools
+      Model Context Protocol bridges
+    Community
+      Working Groups
+      Journal and YouTube
+      Applied Active Inference Symposium
+```
 
 ## New here? Three ways in
 
