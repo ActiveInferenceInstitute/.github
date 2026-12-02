@@ -38,6 +38,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from glob import translate
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
@@ -594,9 +595,15 @@ class RepoIndex:
             return list(cached)
         matches: set[Path] = set()
         for pattern in patterns:
-            _checked_relative(pattern)
+            checked = _checked_relative(pattern)
+            glob_pattern = checked.as_posix() if checked.parts else ""
+            # Index entries are normalized POSIX paths. Compile the same
+            # recursive glob used by PurePosixPath.full_match once per pattern.
+            matcher = re.compile(
+                translate(glob_pattern, recursive=True, include_hidden=True, seps="/")
+            )
             for relative in self.files:
-                if not PurePosixPath(relative).full_match(pattern):
+                if matcher.match(relative) is None:
                     continue
                 candidate = self.repo_path / relative
                 if candidate.is_symlink() or not candidate.is_file():
