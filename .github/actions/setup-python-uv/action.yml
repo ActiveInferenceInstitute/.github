@@ -4,7 +4,7 @@
 #
 #   - uses: ActiveInferenceInstitute/.github/.github/actions/setup-python-uv@<40-hex>
 #     with:
-#       python-version: "3.12"
+#       python-version: "3.15.2"
 #
 # It changes no job name, which is why it is the safest adoption surface: a
 # repository can adopt it without touching the job that produces a required
@@ -19,13 +19,13 @@ author: ActiveInferenceInstitute
 
 inputs:
   python-version:
-    description: CPython version to install through uv, for example "3.12".
+    description: CPython version to install through uv, for example "3.15.2".
     required: false
-    default: "3.12"
+    default: "3.14.10"
   uv-version:
-    description: uv release to install, for example "0.13.7". Never leave this floating.
+    description: uv release to install, for example "0.13.12". Never leave this floating.
     required: false
-    default: "0.13.7"
+    default: "0.13.12"
   working-directory:
     description: Directory that contains the project and its lockfile.
     required: false
@@ -68,4 +68,6 @@ runs:
     - name: Install Python ${{ inputs.python-version }}
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: uv python install "${{ inputs.python-version }}"
+      env:
+        AII_PYTHON_VERSION: ${{ inputs.python-version }}
+      run: uv python install -- "$AII_PYTHON_VERSION"

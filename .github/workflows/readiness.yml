@@ -29,12 +29,12 @@ on:
         description: CPython version for the checker. The standard requires 3.15 or newer.
         required: false
         type: string
-        default: "3.15"
+        default: "3.15.2"
       uv-version:
         description: uv release to install. Pin it; never leave it floating.
         required: false
         type: string
-        default: "0.13.7"
+        default: "0.13.12"
       tier:
         description: Override the tier the checker derives from tracked files; empty uses the manifest or classification.
         required: false
