@@ -37,6 +37,8 @@ pull requests in the adopter repository.
 `.github/actions/setup-python-uv/action.yml` installs `uv` and a pinned Python, so a workflow
 gets a reproducible interpreter without repeating the install dance. Call it with
 `uses: ActiveInferenceInstitute/.github/.github/actions/setup-python-uv@<40-hex>`.
+The [runtime and profiling guide](runtime-and-profiling.md) lists the shared
+defaults and shows how to select a newer interpreter for a qualified workload.
 
 ## Adopting a workflow
 

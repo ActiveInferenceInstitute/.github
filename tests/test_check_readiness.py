@@ -21,7 +21,7 @@ import importlib.util
 import json
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import ModuleType
 from typing import Any
 
@@ -94,6 +94,31 @@ def _make_repo(tmp_path: Path, files: dict[str, str], name: str = "repo") -> Pat
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
     return root
+
+
+def test_index_globs_keep_pathlib_matching_semantics(tmp_path: Path) -> None:
+    checker = _load_checker()
+    files = {
+        "docs/README.md": "",
+        "docs/.hidden.md": "",
+        "docs/deep/topic.md": "",
+        "docs/literal[1].md": "",
+        ".github/workflows/ci.yml": "",
+    }
+    repo = _make_repo(tmp_path, files)
+    index = checker.build_repo_index(repo)
+
+    for patterns in (
+        ["./docs//**/*.md", "docs/*.md"],
+        ["docs/literal[[]1].md"],
+        ["docs/*.MD"],
+        [".github/workflows/*"],
+        ["."],
+    ):
+        expected = sorted(
+            path for path in files if any(PurePosixPath(path).full_match(pat) for pat in patterns)
+        )
+        assert [path.relative_to(repo).as_posix() for path in index.expand(patterns)] == expected
 
 
 def _write_manifest(repo: Path, document: dict[str, Any]) -> None:
