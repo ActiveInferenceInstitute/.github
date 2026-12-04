@@ -18,12 +18,11 @@ decisions" because tightening them is a policy choice, not a bug.
 
 ## Known defects / unverified behaviour
 
-- [ ] **Required-context naming is unverified.** Whether a caller job's `name:` or a composite
-      `<caller> / <callee>` string is reported is untracked by
-      `prove-reusable-workflow-naming-and-canary`. Until that experiment reports, adopting the
-      reusable workflows on a gated repository cannot be confirmed to reproduce its required
-      context. Affects `python-ci.yml`, `node-ci.yml`, `julia-ci.yml`, `html-ci.yml` and
-      `gnn-conformance.yml`.
+- [ ] **Required-context adoption still needs a hosted canary.** GitHub reported composite
+      `<caller> / <callee>` names in the [naming probe](https://github.com/ActiveInferenceInstitute/.github/actions/runs/42438614140),
+      whose jobs failed before any steps ran. Verify the exact reported names in an adopter and
+      confirm that a failed check blocks a merge before switching its required contexts or enabling
+      patch-only Dependabot auto-merge. See the [workflow guide](docs/guides/workflows.md#required-context-reproduction).
 - [ ] **Nine required contexts are not reproducible** by `python-ci.yml` (for example
       `Journal_Utilities` `"test"`, `GEN24` `"tests"`, `GEO_INFER` `"probes (...) (ubuntu-latest, 3.15)"`).
       Those repositories keep their own jobs until an adoption template for each shape exists.
