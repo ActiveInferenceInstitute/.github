@@ -23,14 +23,16 @@ keeps them honest.
 
 ## Required-context reproduction
 
-Several jobs exist because an organization ruleset requires a status-check context whose
-**exact string** must be reproduced. The callee job's `name:` is that string, and the caller job
-must use the same `name:`. Whether GitHub reports the caller `name:` or a composite
-`<caller> / <callee>` string is tracked as an experiment
-(`prove-reusable-workflow-naming-and-canary`); until it reports, adopting these on a gated
-repository is unverified. Each workflow's header comment lists the contexts it reproduces and
-the ones it deliberately does **not**. Never rename such a job: a rename permanently blocks
-pull requests in the adopter repository.
+A required status-check context must match the **exact check name** that GitHub reports. In
+[the naming probe](https://github.com/ActiveInferenceInstitute/.github/actions/runs/42438614140),
+GitHub reported reusable workflow checks as `<caller> / <callee>`. For example, it reported
+`probe named caller / probe callee job`. Using `gnn conformance (pinned)` in both workflows
+produced `gnn conformance (pinned) / gnn conformance (pinned)`.
+
+The probe jobs failed before any steps ran. Its check names establish the naming behavior for
+those calls. Keep existing jobs and required contexts until a hosted canary in the adopter shows
+the intended names and confirms that passing checks allow a merge and a failing check blocks it.
+Patch-only Dependabot auto-merge requires the same canary evidence.
 
 ## The composite action
 
@@ -51,7 +53,7 @@ on:
 
 jobs:
   python:
-    name: test (3.12)          # reproduce a required context if one exists
+    name: Python CI           # caller portion of the reported check name
     uses: ActiveInferenceInstitute/.github/.github/workflows/python-ci.yml@<40-hex>
     with:
       python-versions: '["3.12"]'
@@ -61,3 +63,12 @@ jobs:
 
 Pin the `uses:` to a 40-hex commit SHA, not a branch or tag: a floating ref silently changes the
 gate, and `ORG-WORKFLOWS` / `actionlint` reject a pin whose version comment disagrees.
+
+## Retained branches
+
+Automatic deletion cleans up merged topic branches. Before removing a branch manually, check
+whether it supports a pull request in another repository, including an upstream pull request
+from an Institute fork. Keep refs for upstream work and planned reopenings until that work is
+complete. Keep default branches, release branches, and configured GitHub Pages source branches.
+Deleting a fork branch can close its upstream pull request even when the fork already contains
+the commits. [PyMDP branch recovery](https://github.com/ActiveInferenceInstitute/.github/issues/17)
