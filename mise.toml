@@ -1,0 +1,5 @@
+# Pinned non-Python tools for the workflow lint and the readiness gate.
+# `mise install` fetches them; `mise exec -- <command>` puts them on PATH.
+[tools]
+actionlint = "1.7.12"
+shellcheck = "0.11.0"

@@ -35,9 +35,9 @@ Two properties hold everywhere in this repository:
 ## Toolchain
 
 Python 3.15 driven by `uv`; `pytest`, `ruff`, `mypy` and `pyyaml` are declared in `pyproject.toml`
-and pinned by `uv.lock`. Workflows are linted with `actionlint` 1.7.12 and `shellcheck` 0.11.0.
-Run every Python command through `uv run` so it uses the locked versions; do not install tools
-globally.
+and pinned by `uv.lock`. Workflows are linted with `actionlint` 1.7.12 and `shellcheck` 0.11.0,
+pinned in `mise.toml`. Run every Python command through `uv run` so it uses the locked versions, and
+the workflow linters through `mise exec --`; do not install tools globally.
 
 ## Install
 
@@ -50,10 +50,12 @@ uv sync --frozen
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-actionlint
+mise exec -- actionlint
 ```
 
 `actionlint` validates workflow syntax and expressions under `.github/workflows/`.
+Without `actionlint` on `PATH` the readiness gate reports `CORE-ACTIONLINT` and
+`ORG-REUSABLE-WORKFLOWS` as `unavailable`; prefix the gate command with `mise exec --`.
 Review action commit pins and version comments against upstream when updating
 those references.
 
@@ -79,7 +81,7 @@ criteria are `github-api`, and an offline `--check` exits `3` by design rather t
 
 ```bash
 gh auth status --hostname github.com
-uv run --frozen python scripts/check_readiness.py \
+mise exec -- uv run --frozen python scripts/check_readiness.py \
   --repo ActiveInferenceInstitute/.github --path . --check --github
 ```
 
