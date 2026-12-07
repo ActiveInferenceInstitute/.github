@@ -28,9 +28,11 @@ kind or the fixture is wrong.
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-actionlint
+mise exec -- actionlint
 ```
 
+`actionlint` 1.7.12 and `shellcheck` 0.11.0 are pinned in [`mise.toml`](../../mise.toml);
+`mise exec --` puts them on `PATH` (run `mise install` once to fetch them).
 `actionlint` validates workflow syntax and expressions under `.github/workflows/`.
 The org tier runs it through `ORG-REUSABLE-WORKFLOWS`. Review workflow action
 pins and version comments against upstream when updating those references.
@@ -54,7 +56,7 @@ repository. The checker uses that session for the live reads.
 
 ```bash
 gh auth status --hostname github.com
-uv run --frozen python scripts/check_readiness.py \
+mise exec -- uv run --frozen python scripts/check_readiness.py \
   --repo ActiveInferenceInstitute/.github --path . --check --github
 ```
 
