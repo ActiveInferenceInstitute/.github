@@ -45,6 +45,30 @@ uv run mypy scripts
 
 Runs through `uv run` so it uses the locked `mypy`. Do not install tools globally.
 
+## Links in authoring pages and rendered manuscripts
+
+When a project renders a manuscript, run its documentation checks against both places readers use.
+
+| Check | Input | Expected link targets |
+| --- | --- | --- |
+| Public authoring and navigation | The exact tracked source commit | Files and directories in that commit, and explicitly referenced published artifacts |
+| Rendered manuscript | A new staging directory produced from that commit by the authored renderer | Files staged alongside the manuscript, including regenerated figures and data |
+
+In the public check, resolve each repository-relative target from the page containing it. Use the
+Git tree as the source of files so an ignored `output/` directory from a previous run cannot make a
+broken GitHub link pass. An authoring guide can name `output/data/manuscript_variables.json` as a
+filesystem path and link to the tracked generator. A link meant to open an already published result
+can point to its versioned release asset.
+
+In the manuscript check, resolve relative targets from the staged document's location after running
+the project's own generation and staging commands. Validate every required link and report its
+source page and missing target. Record the input commit, render command and output directory with
+the result. Keep the project's existing PDF and other native format checks in the gate.
+
+Include a regression example where a generated file exists locally but an authoring-page link to it
+fails the tracked-tree check. Include a staged link that passes with its generated target present and
+fails when the target is missing. Run both checks in CI when the project has both audiences.
+
 ## Readiness (the repository's own gate)
 
 This repository is measured against the `org` tier. `--github` is required for a `0`/`1`
