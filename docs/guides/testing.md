@@ -23,6 +23,25 @@ No test needs the network. The `github-api` kind is exercised through an injecte
 suite never calls GitHub. If a change needs a live API to test, it is not testable here and the
 kind or the fixture is wrong.
 
+## Native alert access receipt
+
+Run the read-only check with the existing GitHub CLI login when you need to establish whether
+native Dependabot and code-scanning alerts are observable across active public repositories.
+
+```bash
+uv run --frozen python scripts/audit_alert_access.py > native-alert-access.json
+```
+
+The receipt records the UTC observation date, repository, default branch, scanner, HTTP status,
+and whether a successful response contained an open alert. It discards finding payloads and
+excludes private and archived repositories. An HTTP 403 or unreadable response is `unavailable`.
+An observed empty response is `no_open_alerts`.
+
+Exit 0 means every scoped endpoint was observable, even when open alerts exist. Exit 3 means the
+scope or one or more endpoints could not be observed. This check does not change permissions,
+scan dependency versions, or establish coverage of released install profiles. The remaining scope
+is tracked in [the native-alert inventory issue](https://github.com/ActiveInferenceInstitute/.github/issues/21).
+
 ## Lint
 
 ```bash
