@@ -22,7 +22,8 @@ Two properties hold everywhere in this repository:
 | `scripts/check_readiness.py` | the checker: CLI, evaluation and deterministic JSON |
 | `scripts/build_public_ledger.py` | builds `standards/public-ledger.json` from a fleet report and the scope table |
 | `scripts/check_ledger_boundary.py` | the boundary command: proves the published ledger names no private repository |
-| `standards/public-ledger.json` | the published ledger: 45 public repositories in full, private repositories as counts only |
+| `scripts/reconcile_public_ledger.py` | compares the snapshot with the current public inventory without reading the private scope |
+| `standards/public-ledger.json` | the published snapshot for the configured scope, with private repositories as counts only |
 | `tests/test_check_readiness.py` | checker tests (determinism, exit codes, `unavailable != pass`) |
 | `tests/test_public_ledger.py` | ledger and boundary tests (`OWNER/REPO` ids, unquoted names, exit 2 on bad input) |
 | `.github/workflows/` | `on: workflow_call`-only reusable workflows, unreferenced until a repository adopts one |
