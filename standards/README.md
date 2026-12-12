@@ -10,10 +10,11 @@ own `.aii/readiness.json`.
 |---|---|
 | `standards/tiers.yaml` | the criterion catalogue as **data** — tiers, criteria, `kind`, `blocking`, tier applicability, tier exclusions |
 | `standards/README.md` | this document: the human contract |
-| `standards/public-ledger.json` | the published ledger: the 45 public repositories in full, private repositories as counts only |
+| `standards/public-ledger.json` | published readiness snapshot for a configured scope, with aggregate counts for private repositories |
 | `scripts/check_readiness.py` | the deterministic checker implementing the five evaluation kinds |
 | `scripts/build_public_ledger.py` | builds the ledger from a fleet report and the scope table, refusing any private name |
 | `scripts/check_ledger_boundary.py` | the `boundary` command: refuses a private name, quoted or not, before the ledger is published |
+| `scripts/reconcile_public_ledger.py` | compares snapshot membership with the active public GitHub inventory |
 | `tests/test_check_readiness.py` | the checker's unit tests, including determinism, exit codes and `unavailable != pass` |
 | `tests/test_public_ledger.py` | the ledger builder's and boundary command's unit tests |
 
@@ -325,11 +326,13 @@ from files. The test suite enforces this contract.
 ## Public/private boundary
 
 The org `.github` repository is public. The publishable ledger,
-`standards/public-ledger.json`, contains the 45 public repositories in full plus
-aggregate counts for the 20 private repositories; no private repository name,
-URL or content may appear in it. That file is produced by the ledger milestone,
-not by this standard's data files, and the boundary is machine-checked by
-`ORG-LEDGER-PUBLIC-ONLY` and the `boundary` command.
+`standards/public-ledger.json`, records the configured scope at the time of its
+generation. Public repository results appear in full and private results appear
+as aggregate counts. No private repository name, URL or content may appear in
+the snapshot. `ORG-LEDGER-PUBLIC-ONLY` and the `boundary` command check this
+rule. Use the [public inventory comparison](../docs/reference/ledger.md#comparing-the-snapshot-with-github)
+to distinguish missing active repositories and archived entries from the
+snapshot's measured results.
 
 The ledger's member set is fixed by `scripts/build_public_ledger.py`:
 
@@ -338,7 +341,7 @@ The ledger's member set is fixed by `scripts/build_public_ledger.py`:
 | `schema` | `aii-readiness-ledger/v1` |
 | `standard` | the catalogue `schema` and `version` the ledger was built from |
 | `scope` | how many scope rows are `public`, `private` and `total` |
-| `public` | `count`, an aggregate `summary`, and `repos`: every public repository in full |
+| `public` | `count`, an aggregate `summary`, and `repos`: full results for the public entries in the configured scope |
 | `private` | `count` and an aggregate `summary` only |
 
 A public repository entry carries its `tier`, `tier_source`, `commit`,
@@ -356,7 +359,7 @@ uv run python scripts/check_readiness.py \
 uv run python scripts/check_readiness.py \
   --repo OWNER/REPO --path PATH_TO_REPO --check
 
-# Fleet report from the configured 65-row scope (never enumerate the org).
+# Fleet report from the operator's configured scope.
 uv run python scripts/check_readiness.py \
   --all --scope /path/to/scope.tsv --json
 ```
