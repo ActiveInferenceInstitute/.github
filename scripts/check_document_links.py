@@ -3,6 +3,7 @@
 import argparse
 import json
 import posixpath
+import re
 import subprocess
 from collections.abc import Iterator
 from html.parser import HTMLParser
@@ -10,6 +11,23 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
 from markdown_it import MarkdownIt
+
+GUIDES = re.compile(
+    r"(?:(?:docs/)?[^/]+|(?:\.aii|docs/[^/]+|manuscript)/"
+    r"(?:readme|agents|contributing|authoring|index))\.(?:md|markdown)",
+    re.IGNORECASE,
+)
+
+
+def github_repository(url: str) -> str | None:
+    """Recognize GitHub repository links without requesting or disclosing their targets."""
+    parsed = urlsplit(url)
+    if parsed.hostname not in {"github.com", "www.github.com", "raw.githubusercontent.com"}:
+        return None
+    parts = unquote(parsed.path, errors="strict").strip("/").casefold().split("/")
+    if len(parts) < 2:
+        return None
+    return parts[0] + "/" + parts[1].removesuffix(".git")
 
 
 class Assets(HTMLParser):
@@ -50,8 +68,24 @@ def staged(root: Path, name: str) -> Path | None:
 
 
 def check(
-    repo: Path, revision: str, pages: list[str], stage: Path | None, renderer: str | None
+    repo: Path,
+    revision: str,
+    pages: list[str],
+    stage: Path | None,
+    renderer: str | None,
+    *,
+    public_guides: bool = False,
+    deny_github_repo: tuple[str, ...] = (),
 ) -> dict[str, object]:
+    if public_guides and (stage or pages):
+        raise ValueError("--public-guides selects tracked pages only, without page arguments")
+    if not pages and not public_guides:
+        raise ValueError("Supply at least one page or --public-guides")
+    if any(not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", s) for s in deny_github_repo):
+        raise ValueError("Expected --deny-github-repo OWNER/REPOSITORY")
+    pages = list(pages)
+    disallowed = {s.casefold() for s in deny_github_repo}
+    violations: dict[str, int] = {}
     if bool(stage) != bool(renderer and renderer.strip()):
         raise ValueError("Supply --stage and --renderer together")
     commit = (
@@ -65,8 +99,17 @@ def check(
         if not stage.is_dir():
             raise ValueError("Expected a staging directory")
     else:
-        tree = git(repo, "ls-tree", "--full-tree", "-rtz", "--name-only", commit)
-        tracked.update(p.decode() for p in tree.split(b"\0") if p)
+        tree = git(repo, "ls-tree", "--full-tree", "-rtz", commit)
+        for entry in tree.split(b"\0"):
+            if not entry:
+                continue
+            metadata, _, raw_path = entry.partition(b"\t")
+            path = raw_path.decode()
+            tracked.add(path)
+            if public_guides and metadata.startswith(b"100") and GUIDES.fullmatch(path):
+                pages.append(path)
+        if public_guides and not pages:
+            raise ValueError("No tracked public guides at this revision")
     checked = 0
     missing = []
     for page in sorted(set(pages)):
@@ -80,6 +123,8 @@ def check(
         else:
             source = git(repo, "cat-file", "blob", f"{commit}:{page}").decode()
         for target in links(page, source):
+            if disallowed and github_repository(target) in disallowed:
+                violations[page] = violations.get(page, 0) + 1
             url = urlsplit(target)
             if url.scheme or url.netloc or not url.path or url.path.startswith("/"):
                 continue
@@ -101,6 +146,7 @@ def check(
         "pages": sorted(set(pages)),
         "checked": checked,
         "missing": missing,
+        "disallowed": [{"page": p, "occurrences": n} for p, n in violations.items()],
     }
 
 
@@ -110,14 +156,32 @@ def main() -> int:
     parser.add_argument("--commit", default="HEAD", help="Source revision (default HEAD)")
     parser.add_argument("--stage", type=Path, help="Check the rendered edition in this directory")
     parser.add_argument("--renderer", help="Record the command that built the edition (never run)")
-    parser.add_argument("pages", nargs="+", help="Page paths relative to the selected root")
+    parser.add_argument(
+        "--public-guides", action="store_true", help="Discover tracked public guides"
+    )
+    parser.add_argument(
+        "--deny-github-repo",
+        action="append",
+        default=[],
+        metavar="OWNER/REPO",
+        help="Count links to this repository by page without logging its name",
+    )
+    parser.add_argument("pages", nargs="*", help="Page paths relative to the selected root")
     args = parser.parse_args()
     try:
-        result = check(args.repo, args.commit, args.pages, args.stage, args.renderer)
+        result = check(
+            args.repo,
+            args.commit,
+            args.pages,
+            args.stage,
+            args.renderer,
+            public_guides=args.public_guides,
+            deny_github_repo=tuple(args.deny_github_repo),
+        )
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
     print(json.dumps(result, indent=2))
-    return int(bool(result["missing"]))
+    return int(bool(result["missing"] or result["disallowed"]))
 
 
 if __name__ == "__main__":

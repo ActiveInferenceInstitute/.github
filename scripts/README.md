@@ -6,7 +6,7 @@ pinned in `uv.lock`; see [`../docs/reference/checker.md`](../docs/reference/chec
 
 | Script | What it does |
 | --- | --- |
-| [`check_document_links.py`](check_document_links.py) | Checks selected public pages at one Git commit or local files in a rendered edition. See the [two checks](../docs/guides/testing.md#links-in-authoring-pages-and-rendered-manuscripts). |
+| [`check_document_links.py`](check_document_links.py) | Checks public guides at one commit or selected pages in a rendered edition. See the [two checks](../docs/guides/testing.md#links-in-authoring-pages-and-rendered-manuscripts). |
 | `check_readiness.py` | Evaluates the criterion catalogue against one repository (`--repo`) or a fleet (`--all`), as a report or a blocking gate. |
 | [`reconcile_public_ledger.py`](reconcile_public_ledger.py) | Checks public membership and, with `--check-revisions`, the selected default branches and commits. |
 | `build_public_ledger.py` | Builds `../standards/public-ledger.json` from a fleet report and the scope table, refusing any private repository name. |

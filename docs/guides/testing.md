@@ -97,6 +97,28 @@ uv run --frozen python scripts/check_document_links.py --repo . --commit HEAD \
   README.md docs/manuscript/README.md
 ```
 
+For a repeatable public guide review, use this selection instead of a page list.
+
+```bash
+uv run --frozen python scripts/check_document_links.py --repo /path/to/project \
+  --commit "$revision" --public-guides
+```
+
+This mode selects tracked Markdown files directly in the root and in `docs/`.
+It adds README, AGENTS, CONTRIBUTING, AUTHORING and INDEX files in `.aii/`,
+`manuscript/` and each immediate child of `docs/`. Matching ignores case and
+accepts `.md` and `.markdown`. Numbered manuscript chapters use the separate
+staged check below. Review the returned paths for project-specific exceptions
+and supply any additional pages explicitly in a separate invocation. An empty
+selection is an input error. The guide selector cannot be mixed with a stage.
+
+For a known inaccessible GitHub project, add `--deny-github-repo OWNER/REPO`
+once per excluded project. Keep the policy inputs outside public reports.
+The checker counts explicit GitHub and raw file links by referring page under
+`disallowed`, without copying excluded names or URLs into that field. This
+is a local comparison. Verify anonymous access to replacement destinations
+independently and repair generated guides in their producer.
+
 For a rendered edition, run the project's own renderer in a clean checkout first. For example,
 if `make edition` produced `edition/index.html` and `edition/chapters/results.md`, record that
 command and supply the matching source revision.
@@ -113,8 +135,8 @@ The operator must verify that the edition came from the recorded revision. Keep 
 validation and the renderer's own evidence alongside this report.
 
 The JSON records the exact commit, selected pages, number of relative paths checked, and
-each missing target with its referring page. Exit 0 indicates no missing paths, 1 indicates
-missing paths, and 2 indicates invalid input or an unreadable page. Review the count before
+each missing target with its referring page. Exit 0 indicates no missing or disallowed links, 1 indicates
+findings, and 2 indicates invalid input or an unreadable page. Review the count before
 claiming coverage. The checker reads CommonMark links, images, tables and HTML `href` and
 `src` attributes. It checks local path existence only. Use dedicated checks for fragment
 IDs, absolute or site-root URLs, custom HTML bases, dynamically generated links and PDFs.
