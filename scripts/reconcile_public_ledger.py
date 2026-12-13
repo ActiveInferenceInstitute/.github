@@ -20,13 +20,14 @@ class ReconciliationError(Exception):
     """The inventory or ledger cannot be compared safely."""
 
 
-def reconcile(ledger: bytes, inventory: bytes) -> dict[str, Any]:
+def reconcile(ledger: bytes, inventory: bytes, *, check_revisions: bool = False) -> dict[str, Any]:
     """Report membership and inventory identity without publishing unverified names."""
     records = json.loads(inventory)
     if not isinstance(records, list) or not records:
         raise ReconciliationError("the repository inventory must be a nonempty JSON array")
 
     public: dict[str, tuple[str, bool]] = {}
+    pins: dict[str, tuple[str, str]] = {}
     for row in records:
         if not isinstance(row, dict):
             raise ReconciliationError(
@@ -48,6 +49,18 @@ def reconcile(ledger: bytes, inventory: bytes) -> dict[str, Any]:
         if key in public:
             raise ReconciliationError("the inventory contains duplicate repository identities")
         public[key] = (name, archived)
+        if check_revisions and not archived:
+            branch, commit = row.get("default_branch"), row.get("commit")
+            if (
+                not isinstance(branch, str)
+                or not branch.strip()
+                or not isinstance(commit, str)
+                or not re.fullmatch(r"[0-9a-f]{40}", commit)
+            ):
+                raise ReconciliationError(
+                    "active public entries must specify a default branch and full commit SHA"
+                )
+            pins[key] = (branch, commit)
 
     document = json.loads(ledger)
     if not isinstance(document, dict) or document.get("schema") != LEDGER_SCHEMA:
@@ -59,7 +72,8 @@ def reconcile(ledger: bytes, inventory: bytes) -> dict[str, Any]:
     count = published.get("count")
     if not isinstance(repos, dict) or type(count) is not int or count != len(repos):
         raise ReconciliationError("the ledger public repository count does not match its entries")
-    keys = {name.casefold() for name in repos}
+    entries = {name.casefold(): entry for name, entry in repos.items()}
+    keys = entries.keys()
     if len(keys) != len(repos):
         raise ReconciliationError("the ledger contains duplicate repository identities")
 
@@ -67,7 +81,7 @@ def reconcile(ledger: bytes, inventory: bytes) -> dict[str, Any]:
     inventory_content = json.dumps(ordered_inventory, separators=(",", ":")).encode()
     active = {key for key, (_, archived) in public.items() if not archived}
     archived = public.keys() - active
-    return {
+    report: dict[str, Any] = {
         "schema": "aii-public-ledger-reconciliation/v1",
         "inventory": {
             "sha256": hashlib.sha256(inventory_content).hexdigest(),
@@ -85,6 +99,23 @@ def reconcile(ledger: bytes, inventory: bytes) -> dict[str, Any]:
             "outside_public_inventory_count": len(keys - public.keys()),
         },
     }
+    if check_revisions:
+        mismatched = []
+        for key in sorted(active & keys):
+            entry = entries[key]
+            if (
+                not isinstance(entry, dict)
+                or (entry.get("default_branch"), entry.get("commit")) != pins[key]
+            ):
+                mismatched.append(public[key][0])
+        selected = [(public[key][0], *pins[key]) for key in sorted(active)]
+        content = json.dumps(selected, separators=(",", ":")).encode()
+        report["revisions"] = {
+            "sha256": hashlib.sha256(content).hexdigest(),
+            "matched_count": len(active & keys) - len(mismatched),
+            "mismatched": mismatched,
+        }
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -99,10 +130,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check", action="store_true", help="exit 1 unless ledger membership matches active public"
     )
+    parser.add_argument(
+        "--check-revisions",
+        action="store_true",
+        help="require exact active membership and matching default branches and commits",
+    )
     args = parser.parse_args(argv)
 
     try:
-        report = reconcile(args.ledger.read_bytes(), args.inventory.read_bytes())
+        report = reconcile(
+            args.ledger.read_bytes(),
+            args.inventory.read_bytes(),
+            check_revisions=args.check_revisions,
+        )
     except OSError, UnicodeError, json.JSONDecodeError:
         print("error: could not read the ledger or inventory JSON", file=sys.stderr)
         return 2
@@ -112,10 +152,11 @@ def main(argv: list[str] | None = None) -> int:
 
     print(json.dumps(report, indent=2, sort_keys=True))
     coverage = report["coverage"]
-    if args.check and (
+    if (args.check or args.check_revisions) and (
         coverage["active_missing"]
         or coverage["archived_present"]
         or coverage["outside_public_inventory_count"]
+        or (args.check_revisions and report["revisions"]["mismatched"])
     ):
         return 1
     return 0

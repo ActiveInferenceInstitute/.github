@@ -107,3 +107,53 @@ def test_refuses_case_colliding_ledger_keys(tmp_path: Path) -> None:
     result = _run(tmp_path, [_row("Active")], ["Active", "active"])
     assert result.returncode == 2
     assert not result.stdout
+
+
+def test_revision_check_fails_on_missing_or_invalid_pin_without_leaking_rows(
+    tmp_path: Path,
+) -> None:
+    for fields in (
+        {},
+        {"default_branch": "main", "commit": "abcd"},
+        {"default_branch": "", "commit": "a" * 40},
+    ):
+        result = _run(tmp_path, [{**_row("Example"), **fields}], ["Example"], "--check-revisions")
+        assert result.returncode == 2
+        assert "Example" not in result.stderr
+        assert not result.stdout
+
+
+def test_revision_check_is_opt_in_and_detects_mismatches(tmp_path: Path) -> None:
+    rows = [
+        {**_row("Active"), "default_branch": "main", "commit": "a" * 40},
+        _row("Archived", archived=True),
+    ]
+    assert _run(tmp_path, rows, ["active"], "--check").returncode == 0
+    missing = _run(tmp_path, rows, ["active"], "--check-revisions")
+    assert missing.returncode == 1
+    assert json.loads(missing.stdout)["revisions"]["mismatched"] == [f"{OWNER}/Active"]
+    repeated = _run(tmp_path, list(reversed(rows)), ["active"], "--check-revisions")
+    assert repeated.stdout == missing.stdout
+
+
+def test_shipped_inventory_replays_exact_revisions_and_detects_drift(tmp_path: Path) -> None:
+    root = SCRIPT.parents[1]
+    path = root / "standards" / "public-inventory.json"
+    command = [sys.executable, str(SCRIPT), "--inventory", str(path), "--check-revisions"]
+    baseline = subprocess.run(command, capture_output=True, text=True, check=False)
+    assert baseline.returncode == 0, baseline.stderr
+    report = json.loads(baseline.stdout)
+    assert report["revisions"]["mismatched"] == []
+    assert report["inventory"]["active_count"] == report["revisions"]["matched_count"]
+    inventory = json.loads(path.read_text(encoding="utf-8"))
+    sample = next(item for item in inventory if not item["archived"])
+    for key, changed in (("default_branch", "other-branch"), ("commit", "0" * 40)):
+        old = sample[key]
+        sample[key] = changed
+        altered = tmp_path / "changed.json"
+        altered.write_text(json.dumps(inventory), encoding="utf-8")
+        command[3] = str(altered)
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        assert result.returncode == 1
+        assert json.loads(result.stdout)["revisions"]["mismatched"] == [sample["full_name"]]
+        sample[key] = old
