@@ -182,3 +182,88 @@ def test_git_routing_does_not_change_target(
     monkeypatch.setenv("GIT_DIR", str(b / ".git"))
     monkeypatch.setenv("GIT_WORK_TREE", str(b))
     assert read(a, rev)["files"][0]["records"][0]["name"] == "abc"
+
+
+def test_bun_scoped_packages_and_quoted_commas(tmp_path: Path) -> None:
+    integrity = "sha512-" + "A" * 86 + "=="
+    entry = ["@scope/alpha@1.2.3-rc.1+build", "", {"note": 'x",} and ,]'}, integrity]
+    text = json.dumps(
+        {
+            "lockfileVersion": 2,
+            "configVersion": 1,
+            "workspaces": {"": {"name": "workspace"}},
+            "packages": {"@scope/alpha": entry, "nested/@scope/alpha": entry},
+        }
+    )
+    text = text.replace("]}", "],}").replace('"workspace"}', '"workspace",}')
+    rev = commit(tmp_path, {"bun.lock": text})
+    records = read(tmp_path, rev)["files"][0]["records"]
+    assert len(records) == 2
+    assert all(r["name"] == "@scope/alpha" and r["version"] == "1.2.3-rc.1+build" for r in records)
+    assert len({r["install_path_sha256"] for r in records}) == 2
+    assert all(r["record_sha256"] == records[0]["record_sha256"] for r in records)
+    changed = commit(tmp_path, {"bun.lock": text.replace('x\\",}', 'x\\"}')})
+    assert (
+        read(tmp_path, changed)["files"][0]["records"][0]["record_sha256"]
+        != records[0]["record_sha256"]
+    )
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "duplicate",
+        "version",
+        "prerelease",
+        "empty-id",
+        "non-json",
+        "short",
+        "unknown",
+        "empty",
+        "url",
+        "git",
+        "range",
+        "float",
+        "sri",
+        "path",
+        "trailing",
+    ],
+)
+def test_bun_never_promotes_partial_inventory(tmp_path: Path, bad: str) -> None:
+    entry = ["x@1.2.0", "", {}, "sha512-" + "A" * 86 + "=="]
+    text = json.dumps(
+        {
+            "lockfileVersion": 2,
+            "configVersion": 1,
+            "workspaces": {"": {}},
+            "packages": {"x": entry, "y": entry},
+        }
+    )
+    text = {
+        "version": text.replace("x@1.2.0", "x@01.2.3", 1),
+        "prerelease": text.replace("x@1.2.0", "x@1.2.3-01", 1),
+        "empty-id": text.replace("x@1.2.0", "x@1.2.3-x..y", 1),
+        "non-json": text.replace('"workspaces":', '"n": NaN, "workspaces":', 1),
+        "duplicate": text.replace('"y":', '"x":'),
+        "short": text.replace('"x@1.2.0", ', "", 1),
+        "unknown": text.replace('Version": 2', 'Version": 3'),
+        "empty": text.replace("{},", "{,},", 1),
+        "url": text.replace('"", {}', '"https://private-key", {}', 1),
+        "git": text.replace("x@1.2.0", "x@git+private-key", 1),
+        "range": text.replace("x@1.2.0", "x@^1.2.0", 1),
+        "float": text.replace('Version": 2', 'Version": 2.0'),
+        "sri": text.replace("sha512-A", "sha512-XA", 1),
+        "path": text.replace("x@1.2.0", "../private-key@1.2.0", 1),
+        "trailing": text.replace('=="]', '==",,]', 1),
+    }[bad]
+    rev = commit(tmp_path, {"bun.lock": text})
+    report = read(tmp_path, rev, 3)["files"][0]
+    assert report["records"] == [] and report["status"] == "invalid-or-unsupported"
+
+
+def test_unresolved_lines_are_locatable_but_never_export_values(tmp_path: Path) -> None:
+    text = "# profile\n\nabc==2.0  # exact\n-r private-key\nabc>=2.0\n"
+    rev = commit(tmp_path, {"requirements.txt": text})
+    f = read(tmp_path, rev, 3)["files"][0]
+    assert f["records"] == []
+    assert f["unsupported_lines"] == [4, 5]

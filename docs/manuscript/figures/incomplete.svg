@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1210" viewBox="0 0 1120 1210">
+<title>How should a partial inventory be reported?</title><desc>A file with an exact pin, an include and a range produces no promoted package records. The report identifies unsupported lines 2 and 3.</desc>
+<rect width="1120" height="1210" fill="white"/>
+<text x="36" y="57" font-family="Arial, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#161616">REPOSITORY READINESS</text>
+<text x="1084" y="57" font-family="Arial, sans-serif" font-size="23" font-weight="700" text-anchor="end" fill="#b21d23">04   /   04</text>
+<path d="M36 83 L1084 83" stroke="#151515" stroke-width="3"/>
+<text x="36" y="172" font-family="Arial, sans-serif" font-size="53" font-weight="700" text-anchor="start" fill="#161616">When one line changes the verdict</text>
+<text x="36" y="229" font-family="Arial, sans-serif" font-size="29" font-weight="400" text-anchor="start" fill="#161616">A three-line requirements file mixes an exact pin with two open inputs.</text>
+<text x="37" y="326" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" fill="#b21d23">LINE 01</text>
+<text x="37" y="427" font-family="Arial, sans-serif" font-size="65" font-weight="700" text-anchor="start" fill="#161616">==</text>
+<text x="37" y="493" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" fill="#161616">Exact numeric pin</text>
+<path d="M372 311 L372 543" stroke="#ccc" stroke-width="2"/>
+<text x="395" y="326" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" fill="#b21d23">LINE 02</text>
+<text x="395" y="427" font-family="Arial, sans-serif" font-size="65" font-weight="700" text-anchor="start" fill="#161616">−r</text>
+<text x="395" y="493" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" fill="#161616">Included requirements</text>
+<path d="M730 311 L730 543" stroke="#ccc" stroke-width="2"/>
+<text x="753" y="326" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" fill="#b21d23">LINE 03</text>
+<text x="753" y="427" font-family="Arial, sans-serif" font-size="65" font-weight="700" text-anchor="start" fill="#161616">≥</text>
+<text x="753" y="493" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" fill="#161616">Range of versions</text>
+<path d="M36 562 L1084 562" stroke="#151515" stroke-width="3"/>
+<text x="37" y="632" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#b21d23">Input</text>
+<text x="331" y="632" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#161616">An include points to a second file.</text>
+<text x="331" y="676" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#161616">The range leaves the selected version unresolved.</text>
+<path d="M36 714 L1084 714" stroke="#c8c8c8" stroke-width="2"/>
+<text x="37" y="765" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#b21d23">Record</text>
+<text x="331" y="765" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#161616">Retain line numbers 2 and 3.</text>
+<text x="331" y="809" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#161616">Withhold both raw expressions and all package rows.</text>
+<path d="M36 847 L1084 847" stroke="#c8c8c8" stroke-width="2"/>
+<text x="37" y="898" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#b21d23">Result</text>
+<text x="331" y="898" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#161616">Exit 3 marks an incomplete inventory.</text>
+<text x="331" y="942" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#161616">Resolve the target environment and record it apart.</text>
+<path d="M36 980 L1084 980" stroke="#c8c8c8" stroke-width="2"/>
+<rect x="35" y="1020" width="1050" height="147" fill="#161616"/>
+<text x="65" y="1082" font-family="Arial, sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="white">Zero reported rows can mean incomplete coverage.</text>
+<text x="65" y="1131" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="white">Carry the status with the count before combining reports.</text>
+</svg>

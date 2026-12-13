@@ -1,6 +1,9 @@
 paper:
   frontmatter:
     - front_steps.md
+    - front_scope.md
+    - front_units.md
+    - front_incomplete.md
   cover:
     image: figures/cover.png
     alt: "Five readiness outcomes distinguish exclusions, unavailable evidence, passing tests, accepted failures and unresolved failures."

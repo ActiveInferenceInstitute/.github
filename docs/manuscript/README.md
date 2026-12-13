@@ -6,10 +6,13 @@ Before running Template stage 03, stage the page-two figure from the repository 
 
 ```sh
 mkdir -p output/figures
-cp docs/manuscript/figures/steps.png docs/manuscript/figures/figure_registry.json output/figures/
+for name in steps scope units incomplete; do
+    cp "docs/manuscript/figures/$name.png" output/figures/
+done
+cp docs/manuscript/figures/figure_registry.json output/figures/
 ```
 
-[How to compare two assessments](front_steps.md) follows the title page. Rebuild its [source diagram](figures/steps.svg) with the same command using `steps` in place of `cover`.
+[How to compare two assessments](front_steps.md) follows the title page. The next pages distinguish [revisions](front_scope.md), [counting units](front_units.md) and [incomplete inputs](front_incomplete.md). Rebuild each drawing with the cover command below, substituting `steps`, `scope`, `units` or `incomplete` for `cover`.
 
 Five readiness outcomes distinguish exclusions, unavailable evidence, passing tests, accepted failures and unresolved failures.
 
