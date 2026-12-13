@@ -14,7 +14,8 @@ own `.aii/readiness.json`.
 | `scripts/check_readiness.py` | the deterministic checker implementing the five evaluation kinds |
 | `scripts/build_public_ledger.py` | builds the ledger from a fleet report and the scope table, refusing any private name |
 | `scripts/check_ledger_boundary.py` | the `boundary` command: refuses a private name, quoted or not, before the ledger is published |
-| `scripts/reconcile_public_ledger.py` | compares snapshot membership with the active public GitHub inventory |
+| [`standards/public-inventory.json`](public-inventory.json) | public membership, archive flags and the active default branches and commits captured for the snapshot |
+| `scripts/reconcile_public_ledger.py` | compares membership and optionally verifies the selected revisions |
 | `tests/test_check_readiness.py` | the checker's unit tests, including determinism, exit codes and `unavailable != pass` |
 | `tests/test_public_ledger.py` | the ledger builder's and boundary command's unit tests |
 
