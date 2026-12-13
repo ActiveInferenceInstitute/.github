@@ -1,0 +1,226 @@
+"""Inventory dependency records in a specific Git commit without resolving or installing them."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import tomllib
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+LOCKS = {
+    "requirements.txt",
+    "uv.lock",
+    "package-lock.json",
+    "Cargo.lock",
+    "Manifest.toml",
+    "lake-manifest.json",
+}
+UNPARSED = {
+    "bun.lock",
+    "bun.lockb",
+    "yarn.lock",
+    "poetry.lock",
+    "pnpm-lock.yaml",
+    "pdm.lock",
+    "Gemfile.lock",
+    "go.sum",
+    "composer.lock",
+}
+OID = re.compile("[0-9a-f]{40}")
+Row = dict[str, Any]
+
+
+def git(root: Path, *args: str) -> bytes:
+    return subprocess.check_output(
+        ["git", "--no-replace-objects", "--no-lazy-fetch", "-C", str(root), *args],
+        env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+        stderr=subprocess.DEVNULL,
+        timeout=60,
+    )
+
+
+def identity(value: object) -> str:
+    if not isinstance(value, str) or not value or re.search(r"[\s?#:\\]", value):
+        raise ValueError("Invalid identifier")
+    return value
+
+
+def pin(value: object) -> str:
+    if not isinstance(value, str) or not OID.fullmatch(value):
+        raise ValueError("Missing full revision")
+    return value
+
+
+def record(
+    data: Row, name: str, source: str, revision: str | None = None, *, require_version: bool = False
+) -> Row:
+    version = data.get("version")
+    if version is not None or require_version:
+        version = identity(version)
+    fingerprint = json.dumps(data, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
+    return {
+        "name": identity(name),
+        "source": source,
+        "version": version,
+        "revision": revision,
+        "record_sha256": hashlib.sha256(fingerprint).hexdigest(),
+    }
+
+
+def packages(entries: object) -> Iterator[Row]:
+    if not isinstance(entries, list):
+        raise TypeError("Expected a list of packages")
+    for item in entries:
+        if not isinstance(item, dict):
+            raise TypeError("Expected a package table")
+        yield item
+
+
+def uv(row: Row) -> Row:
+    source = row["source"]
+    if not isinstance(source, dict) or len(source) != 1:
+        raise ValueError("Unknown uv source")
+    kind, value = next(iter(source.items()))
+    if not isinstance(value, str) or not value:
+        raise ValueError("Invalid source")
+    revision = None
+    if kind == "git":
+        revision = pin(value.partition("#")[2])
+    elif kind not in ("registry", "editable", "virtual", "path", "url", "directory"):
+        raise ValueError("Unsupported source")
+    return record(row, row["name"], kind, revision, require_version=kind == "registry")
+
+
+def npm(data: Row) -> Iterator[Row]:
+    if data["lockfileVersion"] not in (2, 3) or not isinstance(data["packages"], dict):
+        raise ValueError("Unsupported npm lockfile")
+    for path, row in data["packages"].items():
+        if not isinstance(row, dict):
+            raise TypeError("Invalid npm entry")
+        name = row.get("name", path.rsplit("node_modules/", 1)[-1] or ".")
+        if not path or row.get("link") or "node_modules/" not in path:
+            kind = "workspace"
+        elif str(row.get("resolved", "")).startswith("https://registry.npmjs.org/"):
+            kind = "registry"
+        else:
+            kind = "other"
+        item = record(row, name, kind, require_version=kind == "registry")
+        item["install_path_sha256"] = hashlib.sha256(path.encode()).hexdigest()
+        yield item
+
+
+def decode(filename: str, raw: bytes) -> Iterator[Row]:
+    if filename == "requirements.txt":
+        for line in raw.decode().splitlines():
+            text = line.strip()
+            if not text or text.startswith("#"):
+                continue
+            exact = re.fullmatch(
+                r"([a-zA-Z0-9][a-zA-Z0-9_.-]*)==([0-9]+(?:\.[0-9]+)*(?:\+[a-zA-Z0-9.]+)?)", text
+            )
+            if not exact:
+                raise ValueError("Not a plain numeric pin")
+            name, version = exact.groups()
+            yield record({"name": name, "version": version}, name, "requirement")
+        return
+    doc = json.loads(raw) if filename.endswith(".json") else tomllib.loads(raw.decode())
+    if not isinstance(doc, dict):
+        raise TypeError("Unknown root")
+    if filename == "package-lock.json":
+        yield from npm(doc)
+    elif filename == "Manifest.toml":
+        if not isinstance(doc["deps"], dict):
+            raise ValueError("Invalid Julia dependency table")
+        for name, entries in sorted(doc["deps"].items()):
+            for entry in packages(entries):
+                revision = pin(entry["git-tree-sha1"]) if "git-tree-sha1" in entry else None
+                kind = "path" if "path" in entry else "tree" if revision else "unresolved"
+                item = record(entry, name, kind, revision)
+                item["uuid"] = identity(entry["uuid"])
+                yield item
+    elif filename == "lake-manifest.json":
+        for row in packages(doc["packages"]):
+            if row["type"] == "git":
+                yield record(row, row["name"], "git", pin(row["rev"]))
+            elif row["type"] == "path":
+                yield record(row, row["name"], "path")
+            else:
+                raise ValueError("Unknown Lean source")
+    elif filename == "Cargo.lock":
+        for row in packages(doc["package"]):
+            source = row.get("source")
+            kind = "workspace"
+            revision = None
+            if source is not None:
+                if not isinstance(source, str):
+                    raise ValueError("Invalid crate source")
+                if source.startswith("git+"):
+                    revision = pin(source.partition("#")[2])
+                    kind = "git"
+                else:
+                    kind = "registry" if source.startswith(("registry+", "sparse+")) else "other"
+            yield record(row, row["name"], kind, revision, require_version=True)
+    elif filename == "uv.lock" and doc["version"] == 1:
+        for row in packages(doc["package"]):
+            yield uv(row)
+    else:
+        raise ValueError("Unsupported format")
+
+
+def examine(root: Path, path: str, mode: str, blob: str) -> Row:
+    name = Path(path).name
+    result: Row = {"file": path, "blob": blob, "records": [], "status": "non-regular"}
+    if mode not in {"100644", "100755"}:
+        return result
+    raw = git(root, "cat-file", "blob", blob)
+    result["sha256"] = hashlib.sha256(raw).hexdigest()
+    if name in UNPARSED:
+        result["status"] = "unparsed"
+        return result
+    try:
+        items = list(decode(name, raw))
+    except ValueError, TypeError, KeyError, OverflowError, RecursionError:
+        result["status"] = "invalid-or-unsupported"
+    else:
+        result.update(status="parsed" if items else "empty", records=items)
+    return result
+
+
+def inventory(root: Path, commit: str) -> Row:
+    result: Row = {"schema": "aii-lock-inventory/v1", "files": [], "status": "unavailable"}
+    try:
+        if git(root, "cat-file", "-t", pin(commit)) != b"commit\n":
+            return result
+        files = []
+        for line in git(root, "ls-tree", "--full-tree", "-rz", commit).split(b"\0"):
+            if not line:
+                continue
+            meta, path = line.decode().split("\t", 1)
+            mode, _, blob = meta.split()
+            if Path(path).name in LOCKS | UNPARSED:
+                files.append(examine(root, path, mode, blob))
+    except ValueError, OSError, subprocess.SubprocessError:
+        return result
+    parsed = bool(files) and all(f["status"] == "parsed" for f in files)
+    result.update(commit=commit, files=files, status="parsed" if parsed else "incomplete")
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--path", required=True, type=Path)
+    parser.add_argument("--commit", required=True)
+    args = parser.parse_args()
+    data = inventory(args.path, args.commit)
+    print(json.dumps(data, sort_keys=True, indent=2))
+    return 0 if data["status"] == "parsed" else 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
