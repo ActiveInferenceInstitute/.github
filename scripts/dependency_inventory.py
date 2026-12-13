@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 LOCKS = {
+    "bun.lock",
     "requirements.txt",
     "uv.lock",
     "package-lock.json",
@@ -22,7 +23,6 @@ LOCKS = {
     "lake-manifest.json",
 }
 UNPARSED = {
-    "bun.lock",
     "bun.lockb",
     "yarn.lock",
     "poetry.lock",
@@ -129,15 +129,96 @@ def npm(data: Row) -> Iterator[Row]:
         yield item
 
 
-def decode(filename: str, raw: bytes) -> Iterator[Row]:
-    if filename == "requirements.txt":
-        for line in raw.decode().splitlines():
-            text = line.strip()
-            if not text or text.startswith("#"):
-                continue
-            exact = re.fullmatch(
+def trailing_commas(text: str) -> str:
+    """Permit trailing commas only after a value. Keep quoted content intact."""
+    chars = list(text)
+    decoder = json.JSONDecoder()
+    i = 0
+    while i < len(text):
+        if text[i] == '"':
+            _, i = decoder.raw_decode(text, i)
+            continue
+        if text[i] == ",":
+            j = i + 1
+            while j < len(text) and text[j] in " \t\r\n":
+                j += 1
+            if j < len(text) and text[j] in "]}":
+                k = i - 1
+                while k >= 0 and text[k] in " \t\r\n":
+                    k -= 1
+                if k >= 0 and text[k] not in "{[,:":
+                    chars[i] = " "
+        i += 1
+    return "".join(chars)
+
+
+def invalid_constant(value: str) -> None:
+    raise ValueError("Invalid JSON number")
+
+
+def bun(raw: bytes) -> Iterator[Row]:
+    """Read the text v2 registry tuple subset. Do not infer a registry URL."""
+    doc = json.loads(
+        trailing_commas(raw.decode()),
+        object_pairs_hook=unique_object,
+        parse_constant=invalid_constant,
+    )
+    if (
+        not isinstance(doc, dict)
+        or type(doc["lockfileVersion"]) is not int
+        or doc["lockfileVersion"] != 2
+        or type(doc["configVersion"]) is not int
+        or doc["configVersion"] != 1
+        or not isinstance(doc["workspaces"], dict)
+        or not isinstance(doc["packages"], dict)
+    ):
+        raise ValueError("Unsupported Bun lock")
+    for path, entry in doc["packages"].items():
+        if not isinstance(entry, list) or len(entry) != 4 or not isinstance(entry[2], dict):
+            raise TypeError("Unsupported Bun package tuple")
+        spec, location, _, digest = entry
+        if not isinstance(spec, str) or location != "" or not isinstance(digest, str):
+            raise ValueError("Unsupported Bun resolution")
+        name, _, version = spec.rpartition("@")
+        if not re.fullmatch(
+            r"(?:@[A-Za-z0-9_~-][A-Za-z0-9_.~-]*/)?[A-Za-z0-9_~-][A-Za-z0-9_.~-]*", name
+        ):
+            raise ValueError("Invalid package name")
+        number = r"(?:0|[1-9][0-9]*)"
+        token = r"[a-zA-Z0-9-]+"
+        identifier = rf"(?:{number}|[0-9]*[A-Za-z-][A-Za-z0-9-]*)"
+        if not re.fullmatch(
+            rf"{number}\.{number}\.{number}(?:-{identifier}(?:\.{identifier})*)?"
+            rf"(?:\+{token}(?:\.{token})*)?",
+            version,
+        ):
+            raise ValueError("Expected a versioned registry package")
+        if not path or not re.fullmatch(r"sha512-[A-Za-z0-9+/]{85}[AQgw]==", digest):
+            raise ValueError("Expected a SHA-512 package integrity value")
+        row = record({"version": version, "package": entry}, name, "registry", require_version=True)
+        row["install_path_sha256"] = hashlib.sha256(path.encode()).hexdigest()
+        yield row
+
+
+def requirement_lines(raw: bytes) -> Iterator[tuple[int, re.Match[str] | None]]:
+    for number, line in enumerate(raw.decode().splitlines(), start=1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        text = re.split(r"\s+#", line.strip(), maxsplit=1)[0]
+        yield (
+            number,
+            re.fullmatch(
                 r"([a-zA-Z0-9][a-zA-Z0-9_.-]*)==([0-9]+(?:\.[0-9]+)*(?:\+[a-zA-Z0-9.]+)?)", text
-            )
+            ),
+        )
+
+
+def decode(filename: str, raw: bytes) -> Iterator[Row]:
+    if filename == "bun.lock":
+        yield from bun(raw)
+        return
+    if filename == "requirements.txt":
+        for _, exact in requirement_lines(raw):
             if not exact:
                 raise ValueError("Not a plain numeric pin")
             name, version = exact.groups()
@@ -202,6 +283,11 @@ def examine(root: Path, path: str, mode: str, blob: str) -> Row:
         result["status"] = "unparsed"
         return result
     try:
+        if name == "requirements.txt":
+            unsupported = [n for n, pin_match in requirement_lines(raw) if pin_match is None]
+            if unsupported:
+                result["unsupported_lines"] = unsupported
+                raise ValueError("Unresolved requirements")
         items = list(decode(name, raw))
     except ValueError, TypeError, KeyError, OverflowError, RecursionError:
         result["status"] = "invalid-or-unsupported"

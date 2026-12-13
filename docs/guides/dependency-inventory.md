@@ -55,13 +55,31 @@ is unchanged. A record hash is not a wheel checksum.
 | [Julia Manifest.toml](https://pkgdocs.julialang.org/v1/toml-files/) | Julia dependency tables, UUID, version and Git tree where present | Path and unresolved records lack an independent registry binding. Native artifacts require a platform check. |
 | [Cargo.lock](https://doc.rust-lang.org/cargo/guide/cargo-toml-vs-cargo-lock.html) | Crate source, version and complete Git revision where present | Features and build targets still select the installed graph. |
 | lake-manifest.json | Git revision or local path classification | A revision does not establish successful compilation. |
+| bun.lock | Text version 2, config version 1, JSON with optional trailing commas. Each package uses a four-field registry tuple with an exact version, empty location, metadata object and SHA-512 integrity string. | The record and location are hashed separately. A digest in the lock cannot attest to downloaded bytes. Other tuples invalidate the file. |
 | requirements.txt | Only files composed entirely of simple numeric equality pins with optional local suffixes, comments and blank lines | A range, marker, option, include or unsupported expression makes the whole file incomplete. No partial set is promoted. |
 
-Bun, Yarn, Poetry, pnpm, PDM, Bundler, Go sum and Composer lock inputs are flagged without
+Binary bun.lockb, Yarn, Poetry, pnpm, PDM, Bundler, Go sum and Composer lock inputs are flagged without
 interpreting their package graphs. The exact filename list lives in the script. The scan
 does not enter submodules or follow symlinks. Locate containers, other declarative input
 names, build systems and vendored sources separately. Parsing checks the fields used in
 this report. Native package managers remain responsible for validating their formats.
+
+### Locate incomplete inputs
+
+For a decoded `requirements.txt` file with unsupported expressions, `unsupported_lines`
+lists their one-based line numbers, counting comments and blank lines. Read the lines in
+the same Git blob. The report omits the expressions. A single unsupported line withholds
+all rows from that file. Other files retain their own statuses. An empty set of rows on
+an incomplete file gives no lower bound above zero on the number of installed packages.
+
+To reproduce the [manuscript example](../manuscript/02_replay.md), use the public
+`active_inference_battleship` checkout at the revision recorded there. Inspect the
+`bun.lock` records in that report with `jq`.
+
+```bash
+jq '[.files[] | select(.file=="bun.lock") | .records[]] |
+    [length, (unique_by(.name,.version)|length), (unique_by(.name)|length)]' current.json
+```
 
 ## Record a remediation
 

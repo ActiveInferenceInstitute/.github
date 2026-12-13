@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1210" viewBox="0 0 1120 1210">
+<title>What does a dependency count measure?</title><desc>Grouping 477 placements by name and version yields 467 pairs. Grouping again by name yields 421 names. Neither subtraction counts vulnerable packages.</desc>
+<rect width="1120" height="1210" fill="white"/>
+<text x="36" y="57" font-family="Arial, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#161616">REPOSITORY READINESS</text>
+<text x="1084" y="57" font-family="Arial, sans-serif" font-size="23" font-weight="700" text-anchor="end" fill="#b21d23">03   /   04</text>
+<path d="M36 83 L1084 83" stroke="#151515" stroke-width="3"/>
+<text x="36" y="172" font-family="Arial, sans-serif" font-size="53" font-weight="700" text-anchor="start" fill="#161616">One lock, three denominators</text>
+<text x="36" y="229" font-family="Arial, sans-serif" font-size="29" font-weight="400" text-anchor="start" fill="#161616">A worked example from active_inference_battleship at 847d0b88.</text>
+<text x="37" y="326" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" fill="#b21d23">01   PLACEMENTS</text>
+<text x="37" y="427" font-family="Arial, sans-serif" font-size="65" font-weight="700" text-anchor="start" fill="#161616">477</text>
+<text x="37" y="493" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" fill="#161616">Package entries</text>
+<path d="M372 311 L372 543" stroke="#ccc" stroke-width="2"/>
+<text x="395" y="326" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" fill="#b21d23">02   PAIRS</text>
+<text x="395" y="427" font-family="Arial, sans-serif" font-size="65" font-weight="700" text-anchor="start" fill="#161616">467</text>
+<text x="395" y="493" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" fill="#161616">Name and version</text>
+<path d="M730 311 L730 543" stroke="#ccc" stroke-width="2"/>
+<text x="753" y="326" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" fill="#b21d23">03   NAMES</text>
+<text x="753" y="427" font-family="Arial, sans-serif" font-size="65" font-weight="700" text-anchor="start" fill="#161616">421</text>
+<text x="753" y="493" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" fill="#161616">Distinct package names</text>
+<path d="M36 562 L1084 562" stroke="#151515" stroke-width="3"/>
+<text x="37" y="632" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#b21d23">477 − 467</text>
+<text x="331" y="632" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#161616">10 placements repeat a name and version.</text>
+<text x="331" y="676" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#161616">Keep each location digest when comparing paths.</text>
+<path d="M36 714 L1084 714" stroke="#c8c8c8" stroke-width="2"/>
+<text x="37" y="765" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#b21d23">467 − 421</text>
+<text x="331" y="765" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#161616">46 additional versions occur across names.</text>
+<text x="331" y="809" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#161616">A name may account for several extra versions.</text>
+<path d="M36 847 L1084 847" stroke="#c8c8c8" stroke-width="2"/>
+<text x="37" y="898" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#b21d23">Unmeasured</text>
+<text x="331" y="898" font-family="Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start" fill="#161616">The active subset depends on the installation.</text>
+<text x="331" y="942" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#161616">A declared digest still needs an artifact check.</text>
+<path d="M36 980 L1084 980" stroke="#c8c8c8" stroke-width="2"/>
+<rect x="35" y="1020" width="1050" height="147" fill="#161616"/>
+<text x="65" y="1082" font-family="Arial, sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="white">Retain the unit with every count.</text>
+<text x="65" y="1131" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="white">A repeated placement alone establishes neither risk nor redundancy.</text>
+</svg>
