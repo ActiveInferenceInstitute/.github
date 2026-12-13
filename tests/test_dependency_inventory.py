@@ -128,6 +128,20 @@ path="private-key"
         ("lake-manifest.json", '{"packages":[{"type":"git","name":"p","rev":"main"}]}'),
         ("uv.lock", 'version=1\n[[package]]\nname="x"\nsource={registry="private-key"}'),
         ("uv.lock", 'version=1\n[[package]]\nname="x"\nsource={git="private-key#main"}'),
+        ("uv.lock", 'version=true\n[[package]]\nname="x"\nversion="1"\nsource={registry="x"}'),
+        ("uv.lock", 'version=1.0\n[[package]]\nname="x"\nversion="1"\nsource={registry="x"}'),
+        (
+            "package-lock.json",
+            '{"lockfileVersion":2.0,"packages":{"node_modules/a":{"version":"1"}}}',
+        ),
+        (
+            "package-lock.json",
+            '{"lockfileVersion":2,"packages":{"node_modules/a":{"version":"1","version":"2"}}}',
+        ),
+        (
+            "package-lock.json",
+            '{"lockfileVersion":2,"packages":{},"packages":{"node_modules/a":{"version":"1"}}}',
+        ),
         ("yarn.lock", "private-key"),
         ("README.md", "source only"),
     ],
