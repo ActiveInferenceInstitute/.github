@@ -54,3 +54,10 @@ private. Publish only the generated ledger after builder and boundary admission.
 ## Manuscript
 
 - [Manuscript source and rendering](manuscript/README.md)
+
+## When does a readiness check need another run?
+
+Find a repository rule in the [readiness model](manuscript/01_model.md), then follow
+its inputs through the [replay procedure](manuscript/02_replay.md). If a required
+observation was unavailable, preserve that state before comparing reports. A negative
+observation and an unavailable one call for different follow-up.
