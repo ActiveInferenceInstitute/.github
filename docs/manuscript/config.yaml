@@ -2,7 +2,9 @@ paper:
   title: A Reproducible Repository Readiness Standard for the Active Inference Institute
   subtitle: Declarative criteria, fail-closed checks, and publication boundaries
 authors:
-- name: Active Inference Institute
+- name: "Daniel Ari Friedman"
+  affiliation: "Active Inference Institute"
+  orcid: "0000-0001-6232-9096"
 publication:
   repository_url: https://github.com/ActiveInferenceInstitute/.github
   release_status: unreleased
