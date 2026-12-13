@@ -1,0 +1,13 @@
+{
+  "figures": [
+    {
+      "caption": "Select one checkout revision and a tier. Run each applicable criterion against the checkout. Use sorted JSON keys and repository-relative paths.",
+      "filename": "steps.png",
+      "generated_by": "docs/manuscript/figures/steps.svg",
+      "label": "fig:opening-steps",
+      "metadata": {
+        "alt_text": "Select one checkout revision and a tier. Run each applicable criterion against the checkout. Use sorted JSON keys and repository-relative paths."
+      }
+    }
+  ]
+}
