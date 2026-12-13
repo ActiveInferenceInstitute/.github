@@ -141,6 +141,33 @@ claiming coverage. The checker reads CommonMark links, images, tables and HTML `
 `src` attributes. It checks local path existence only. Use dedicated checks for fragment
 IDs, absolute or site-root URLs, custom HTML bases, dynamically generated links and PDFs.
 
+### Verify a guide and a rendered chapter together
+
+Suppose the public guide links to a tracked script that generates a table.
+The rendered chapter links to the table itself. Build the edition from the
+reviewed revision in a fresh directory and run both checks in one command.
+Replace the example paths and command with the project's actual inputs.
+
+```bash
+uv run --frozen python scripts/check_document_links.py \
+  --repo /path/to/project --commit "$revision" \
+  --paired-guide docs/README.md --paired-guide docs/manuscript/README.md \
+  --stage /path/to/edition --renderer 'make edition' chapter/index.html
+```
+
+Both reports record the same resolved commit. The tracked check uses Git
+objects even if a local build has populated ignored directories. The staged
+check resolves paths inside the supplied edition. A missing path or a
+disallowed repository in either report fails the command. Keep both reports
+so that a repair to a public link cannot conceal a missing figure.
+
+The staged `sha256` map identifies the selected pages and the regular files
+directly linked from them. A directory link checks existence only. Preserve
+the native build record with this report. The renderer string records what
+you ran and cannot establish the origin of a supplied edition. Continue
+running the project's native checks for citations, equations, anchors and
+publication metadata.
+
 ## Readiness (the repository's own gate)
 
 This repository is measured against the `org` tier. `--github` is required for a `0`/`1`
