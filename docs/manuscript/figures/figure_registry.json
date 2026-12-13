@@ -8,6 +8,33 @@
       "metadata": {
         "alt_text": "Select one checkout revision and a tier. Run each applicable criterion against the checkout. Use sorted JSON keys and repository-relative paths."
       }
+    },
+    {
+      "caption": "A tag and a branch identify source trees. Only a named installation supplies evidence about the artifacts a user runs.",
+      "filename": "scope.png",
+      "generated_by": "docs/manuscript/figures/scope.svg",
+      "label": "fig:opening-scope",
+      "metadata": {
+        "alt_text": "A tag and a branch identify source trees. Only a named installation supplies evidence about the artifacts a user runs."
+      }
+    },
+    {
+      "caption": "Grouping 477 placements by name and version yields 467 pairs. Grouping again by name yields 421 names. Neither subtraction counts vulnerable packages.",
+      "filename": "units.png",
+      "generated_by": "docs/manuscript/figures/units.svg",
+      "label": "fig:opening-units",
+      "metadata": {
+        "alt_text": "Grouping 477 placements by name and version yields 467 pairs. Grouping again by name yields 421 names. Neither subtraction counts vulnerable packages."
+      }
+    },
+    {
+      "caption": "A file with an exact pin, an include and a range produces no promoted package records. The report identifies unsupported lines 2 and 3.",
+      "filename": "incomplete.png",
+      "generated_by": "docs/manuscript/figures/incomplete.svg",
+      "label": "fig:opening-incomplete",
+      "metadata": {
+        "alt_text": "A file with an exact pin, an include and a range produces no promoted package records. The report identifies unsupported lines 2 and 3."
+      }
     }
   ]
 }
