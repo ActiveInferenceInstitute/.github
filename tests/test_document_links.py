@@ -119,3 +119,59 @@ def test_old_revision_does_not_borrow_targets_from_newer_commit(repo: Path) -> N
 def test_unsupported_html_base_is_not_silently_certified(repo: Path) -> None:
     (repo / "output/index.html").write_text('<base href="sub/"><a href="table.csv">T</a>')
     invoke(repo, 2, "--stage", str(repo / "output"), "--renderer", "make", "index.html")
+
+
+def test_discover_public_guides_at_requested_commit(repo: Path) -> None:
+    (repo / ".aii").mkdir()
+    (repo / "docs/manuscript").mkdir()
+    for name in [".aii/README.md", "docs/manuscript/AGENTS.md"]:
+        (repo / name).write_text("[dataset](missing.csv)")
+    (repo / "docs/manuscript/01_model.md").write_text("[staged](output/chart.svg)")
+    (repo / "README.md").write_text("[guide](docs/guide.md)")
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "docs")
+    (repo / "docs/manuscript/AGENTS.md").unlink()
+    (repo / "docs/README.md").write_text("new")
+    result = invoke(repo, 1, "--public-guides")
+    assert result["pages"] == [
+        ".aii/README.md",
+        "README.md",
+        "docs/guide.md",
+        "docs/manuscript/AGENTS.md",
+        "docs/model (A).md",
+    ]
+    assert result["checked"] == 6
+    assert len(result["missing"]) == 3
+    prior = invoke(repo, 1, "--commit", "HEAD^", "--public-guides")
+    assert prior["pages"] == ["docs/guide.md", "docs/model (A).md"]
+    for args in [
+        ("--stage", str(repo), "--renderer", "build"),
+        ("README.md",),
+    ]:
+        invoke(repo, 2, "--public-guides", *args)
+    invoke(repo, 2)
+
+
+def test_repository_policy_matches_links_not_prose_or_prefixes(repo: Path) -> None:
+    (repo / "README.md").write_text(
+        "[guide](https://GitHub.com/Example/Restricted/tree/main/docs)\n"
+        "![image](https://raw.githubusercontent.com/example/restrict%65d/main/image.png)\n"
+        "[other](https://github.com/example/restricted-public)\n"
+        "<https://example.org/team/restricted>\n"
+        "`https://github.com/example/restricted`\n"
+        "[file](docs/guide.md)"
+    )
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "docs")
+    assert invoke(repo, 0, "README.md")["checked"] == 1
+    report = invoke(repo, 1, "--deny-github-repo", "example/restricted", "README.md")
+    assert report["missing"] == []
+    assert report["disallowed"] == [{"page": "README.md", "occurrences": 2}]
+    assert "restricted" not in json.dumps(report)
+    invoke(repo, 2, "--deny-github-repo", "missing-owner", "README.md")
+
+
+def test_public_selection_requires_a_tracked_guide(repo: Path) -> None:
+    git(repo, "rm", "-r", "docs")
+    git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "empty")
+    invoke(repo, 2, "--public-guides")
