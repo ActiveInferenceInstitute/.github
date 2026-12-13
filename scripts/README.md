@@ -6,6 +6,7 @@ pinned in `uv.lock`; see [`../docs/reference/checker.md`](../docs/reference/chec
 
 | Script | What it does |
 | --- | --- |
+| [`dependency_inventory.py`](dependency_inventory.py) | Read exact committed package records without installing them. See the [comparison guide](../docs/guides/dependency-inventory.md). |
 | [`check_document_links.py`](check_document_links.py) | Checks public guides and staged pages separately or together with `--paired-guide`. Records SHA-256 for rendered pages and their linked files. See the [two checks](../docs/guides/testing.md#links-in-authoring-pages-and-rendered-manuscripts). |
 | `check_readiness.py` | Evaluates the criterion catalogue against one repository (`--repo`) or a fleet (`--all`), as a report or a blocking gate. |
 | [`reconcile_public_ledger.py`](reconcile_public_ledger.py) | Checks public membership and, with `--check-revisions`, the selected default branches and commits. |
