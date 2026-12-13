@@ -175,3 +175,92 @@ def test_public_selection_requires_a_tracked_guide(repo: Path) -> None:
     git(repo, "rm", "-r", "docs")
     git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "empty")
     invoke(repo, 2, "--public-guides")
+
+
+def test_paired_edition_keeps_two_link_scopes(repo: Path, tmp_path: Path) -> None:
+    stage = tmp_path / "edition"
+    stage.mkdir()
+    (stage / "index.html").write_text('<img src="table.csv">')
+    table = stage / "table.csv"
+    table.write_text("a,b\n")
+    args = (
+        "--stage",
+        str(stage),
+        "--renderer",
+        "make edition",
+        "--paired-guide",
+        "docs/guide.md",
+        "index.html",
+    )
+    public = invoke(repo, 1, *args)
+    assert public["mode"] == "paired"
+    assert public["tracked"]["missing"] == [
+        {"page": "docs/guide.md", "target": "../output/table.csv?raw=1#cells"}
+    ]
+    assert public["staged"]["missing"] == []
+    git(repo, "add", "-f", "output/table.csv")
+    git(
+        repo,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.org",
+        "commit",
+        "-qm",
+        "archive the table",
+    )
+    good = invoke(repo, 0, *args)
+    assert good["tracked"]["commit"] == good["staged"]["commit"] == git(repo, "rev-parse", "HEAD")
+    table.write_text("updated\n")
+    changed = invoke(repo, 0, *args)
+    assert changed["tracked"] == good["tracked"]
+    assert changed["staged"]["sha256"]["table.csv"] != good["staged"]["sha256"]["table.csv"]
+    assert changed["staged"]["sha256"]["index.html"] == good["staged"]["sha256"]["index.html"]
+    table.unlink()
+    bad = invoke(repo, 1, *args)
+    assert bad["tracked"]["missing"] == []
+    assert bad["staged"]["missing"] == [{"page": "index.html", "target": "table.csv"}]
+
+
+def test_pair_needs_distinct_stage_and_explicit_guides(repo: Path, tmp_path: Path) -> None:
+    args = ("--paired-guide", "docs/model (A).md", "docs/guide.md")
+    invoke(repo, 2, *args)
+    invoke(repo, 2, "--stage", str(repo), "--renderer", "make", *args)
+    invoke(repo, 2, "--stage", str(tmp_path), "--renderer", "make", "--public-guides", *args)
+
+
+def test_pair_applies_policy_to_both_sides(repo: Path, tmp_path: Path) -> None:
+    stage = tmp_path / "out"
+    stage.mkdir()
+    text = "[info](https://github.com/example/old)"
+    (stage / "intro.md").write_text(text)
+    (repo / "guide.md").write_text(text)
+    git(repo, "add", "guide.md")
+    git(
+        repo,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.org",
+        "commit",
+        "-qm",
+        "other guide",
+    )
+    report = invoke(
+        repo,
+        1,
+        "--deny-github-repo",
+        "EXAMPLE/Old",
+        "--stage",
+        str(stage),
+        "--renderer",
+        "build",
+        "--paired-guide",
+        "guide.md",
+        "--paired-guide",
+        "docs/model (A).md",
+        "intro.md",
+    )
+    for mode in ("tracked", "staged"):
+        assert report[mode]["disallowed"][0]["occurrences"] == 1
+    assert "example/old" not in json.dumps(report).casefold()
