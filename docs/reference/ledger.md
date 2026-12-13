@@ -34,7 +34,7 @@ uv run --frozen python scripts/reconcile_public_ledger.py \
 For this capture, the canonical membership digest is
 `517ba175d5c85071cae42ed0adf8c8db5a5612833f8a39dd758963284539ea74`.
 The selected revisions digest is
-`e5e41cf21bae3eb1fcc2e5e84339b1a33ceb2650cd0c374890737e8a2d632cb8`.
+`3b7d7f66542512dbaff251ba4785a8c446035f3eaf55f4de7a254b0633bd801e`.
 The latter hashes the sorted active triples of repository name, default
 branch and exact commit. A later merge, including publication of this
 snapshot, can advance a branch.

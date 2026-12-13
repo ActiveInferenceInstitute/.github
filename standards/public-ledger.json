@@ -9734,7 +9734,7 @@
         "tier_source": "classified"
       },
       "ActiveInferenceInstitute/FieldShifter": {
-        "commit": "8d8bd4758bf6b18ffdee900170e041e93d19d0c6",
+        "commit": "ec1d5421b8345b46595ad01eaaf5d461e7fa5f93",
         "criteria": {
           "BUN-BUILD-CI": {
             "blocking": false,
@@ -9900,7 +9900,7 @@
           },
           "CORE-README-COMMANDS": {
             "blocking": false,
-            "evidence": "README.md:25",
+            "evidence": "README.md:26",
             "kind": "file-contains",
             "status": "pass"
           },
