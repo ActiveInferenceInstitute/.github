@@ -7,6 +7,7 @@ the entry point for people who want to understand, run or extend that standard.
 
 | Document | What it covers |
 | --- | --- |
+| [Dependency inventory](guides/dependency-inventory.md) | Compare Git-pinned dependency records across releases and development branches. |
 | [`standard.md`](reference/standard.md) | What the standard is, the five evaluation kinds, tiers and exclusions, and how a repository adopts it. |
 | [`checker.md`](reference/checker.md) | The `check_readiness.py` checker: CLI, report schema, exit codes and determinism. |
 | [`ledger.md`](reference/ledger.md) | The public-only ledger: build, boundary rules and the machine-checked public/private split. |
