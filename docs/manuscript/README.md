@@ -1,5 +1,21 @@
 # A Reproducible Repository Readiness Standard for the Active Inference Institute
 
+## Reading the cover
+
+Before running Template stage 03, stage the page-two figure from the repository root. The cover itself resolves directly from the manuscript directory.
+
+```sh
+mkdir -p output/figures
+cp docs/manuscript/figures/steps.png docs/manuscript/figures/figure_registry.json output/figures/
+```
+
+[How to compare two assessments](front_steps.md) follows the title page. Rebuild its [source diagram](figures/steps.svg) with the same command using `steps` in place of `cover`.
+
+Five readiness outcomes distinguish exclusions, unavailable evidence, passing tests, accepted failures and unresolved failures.
+
+The [editable drawing](figures/cover.svg) supplies the [print image](figures/cover.png). To rebuild it from this directory, run `rsvg-convert -w 2240 -o figures/cover.png figures/cover.svg`.
+
+
 ## Source
 
 - [Abstract](00_abstract.md)
