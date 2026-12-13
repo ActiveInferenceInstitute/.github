@@ -97,8 +97,22 @@ def uv(row: Row) -> Row:
     return record(row, row["name"], kind, revision, require_version=kind == "registry")
 
 
+def unique_object(pairs: list[tuple[str, Any]]) -> Row:
+    """Reject ambiguous locks, including repeated keys within a package."""
+    result: Row = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key")
+        result[key] = value
+    return result
+
+
 def npm(data: Row) -> Iterator[Row]:
-    if data["lockfileVersion"] not in (2, 3) or not isinstance(data["packages"], dict):
+    if (
+        type(data["lockfileVersion"]) is not int
+        or data["lockfileVersion"] not in (2, 3)
+        or not isinstance(data["packages"], dict)
+    ):
         raise ValueError("Unsupported npm lockfile")
     for path, row in data["packages"].items():
         if not isinstance(row, dict):
@@ -129,7 +143,11 @@ def decode(filename: str, raw: bytes) -> Iterator[Row]:
             name, version = exact.groups()
             yield record({"name": name, "version": version}, name, "requirement")
         return
-    doc = json.loads(raw) if filename.endswith(".json") else tomllib.loads(raw.decode())
+    doc = (
+        json.loads(raw, object_pairs_hook=unique_object)
+        if filename.endswith(".json")
+        else tomllib.loads(raw.decode())
+    )
     if not isinstance(doc, dict):
         raise TypeError("Unknown root")
     if filename == "package-lock.json":
@@ -166,7 +184,7 @@ def decode(filename: str, raw: bytes) -> Iterator[Row]:
                 else:
                     kind = "registry" if source.startswith(("registry+", "sparse+")) else "other"
             yield record(row, row["name"], kind, revision, require_version=True)
-    elif filename == "uv.lock" and doc["version"] == 1:
+    elif filename == "uv.lock" and type(doc["version"]) is int and doc["version"] == 1:
         for row in packages(doc["package"]):
             yield uv(row)
     else:
