@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 950" width="1120" height="950" role="img" font-family="Helvetica, Arial, sans-serif"><title>What does a check establish?</title><desc>Five readiness outcomes distinguish exclusions, unavailable evidence, passing tests, accepted failures and unresolved failures.</desc>
+<rect x="0" y="0" width="1120" height="950" fill="#141414" stroke="none" stroke-width="1"/>
+<rect x="54" y="57" width="13" height="13" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="84.00" y="74.00" font-size="25" font-weight="700" text-anchor="start" fill="#ff675d">REPOSITORY READINESS</text>
+<text x="50.00" y="145.00" font-size="49" font-weight="700" text-anchor="start" fill="#ffffff">What does a check establish?</text>
+<path d="M54.00 185.00 L1066.00 185.00" stroke="#444444" fill="none" stroke-width="2" />
+<text x="62.00" y="272.00" font-size="22" font-weight="700" text-anchor="start" fill="#ff675d">01</text>
+<text x="140.00" y="272.00" font-size="32" font-weight="400" text-anchor="start" fill="#eeeeee">Excluded at this tier</text>
+<path d="M525.00 261.00 L732.00 261.00" stroke="#444444" fill="none" stroke-width="2" />
+<circle cx="525.00" cy="261.00" r="5" fill="#eeeeee" stroke="none" stroke-width="1"/>
+<circle cx="732.00" cy="261.00" r="8" fill="#eeeeee" stroke="none" stroke-width="1"/>
+<text x="782.00" y="272.00" font-size="31" font-weight="700" text-anchor="start" fill="#ffffff">Not applicable</text>
+<path d="M60.00 312.00 L1060.00 312.00" stroke="#303030" fill="none" stroke-width="2" />
+<text x="62.00" y="373.00" font-size="22" font-weight="700" text-anchor="start" fill="#ff675d">02</text>
+<text x="140.00" y="373.00" font-size="32" font-weight="400" text-anchor="start" fill="#eeeeee">Missing evidence</text>
+<path d="M525.00 362.00 L732.00 362.00" stroke="#444444" fill="none" stroke-width="2" />
+<circle cx="525.00" cy="362.00" r="5" fill="#eeeeee" stroke="none" stroke-width="1"/>
+<circle cx="732.00" cy="362.00" r="8" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="782.00" y="373.00" font-size="31" font-weight="700" text-anchor="start" fill="#ffffff">Unavailable</text>
+<path d="M60.00 413.00 L1060.00 413.00" stroke="#303030" fill="none" stroke-width="2" />
+<text x="62.00" y="474.00" font-size="22" font-weight="700" text-anchor="start" fill="#ff675d">03</text>
+<text x="140.00" y="474.00" font-size="32" font-weight="400" text-anchor="start" fill="#eeeeee">Criterion satisfied</text>
+<path d="M525.00 463.00 L732.00 463.00" stroke="#444444" fill="none" stroke-width="2" />
+<circle cx="525.00" cy="463.00" r="5" fill="#eeeeee" stroke="none" stroke-width="1"/>
+<circle cx="732.00" cy="463.00" r="8" fill="#eeeeee" stroke="none" stroke-width="1"/>
+<text x="782.00" y="474.00" font-size="31" font-weight="700" text-anchor="start" fill="#ffffff">Pass</text>
+<path d="M60.00 514.00 L1060.00 514.00" stroke="#303030" fill="none" stroke-width="2" />
+<text x="62.00" y="575.00" font-size="22" font-weight="700" text-anchor="start" fill="#ff675d">04</text>
+<text x="140.00" y="575.00" font-size="32" font-weight="400" text-anchor="start" fill="#eeeeee">Accepted failure</text>
+<path d="M525.00 564.00 L732.00 564.00" stroke="#444444" fill="none" stroke-width="2" />
+<circle cx="525.00" cy="564.00" r="5" fill="#eeeeee" stroke="none" stroke-width="1"/>
+<circle cx="732.00" cy="564.00" r="8" fill="#eeeeee" stroke="none" stroke-width="1"/>
+<text x="782.00" y="575.00" font-size="31" font-weight="700" text-anchor="start" fill="#ffffff">Waived</text>
+<path d="M60.00 615.00 L1060.00 615.00" stroke="#303030" fill="none" stroke-width="2" />
+<text x="62.00" y="676.00" font-size="22" font-weight="700" text-anchor="start" fill="#ff675d">05</text>
+<text x="140.00" y="676.00" font-size="32" font-weight="400" text-anchor="start" fill="#eeeeee">Unresolved failure</text>
+<path d="M525.00 665.00 L732.00 665.00" stroke="#444444" fill="none" stroke-width="2" />
+<circle cx="525.00" cy="665.00" r="5" fill="#eeeeee" stroke="none" stroke-width="1"/>
+<circle cx="732.00" cy="665.00" r="8" fill="#ff675d" stroke="none" stroke-width="1"/>
+<text x="782.00" y="676.00" font-size="31" font-weight="700" text-anchor="start" fill="#ffffff">Fail</text>
+<path d="M54.00 767.00 L1066.00 767.00" stroke="#444444" fill="none" stroke-width="2" />
+<text x="54.00" y="830.00" font-size="32" font-weight="700" text-anchor="start" fill="#ffffff">A waiver records a reason for accepting a failure.</text>
+<text x="54.00" y="886.00" font-size="26" font-weight="400" text-anchor="start" fill="#c4c4c4">An unavailable check leaves a question open about the evidence.</text>
+</svg>
