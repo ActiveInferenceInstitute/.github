@@ -88,6 +88,37 @@ Include a regression example where a generated file exists locally but an author
 fails the tracked-tree check. Include a staged link that passes with its generated target present and
 fails when the target is missing. Run both checks in CI when the project has both audiences.
 
+Run [the link checker](../../scripts/check_document_links.py) from this repository after
+`uv sync --frozen`. Select the public pages explicitly so that paths intended for a
+rendered edition are checked in their own context.
+
+```bash
+uv run --frozen python scripts/check_document_links.py --repo . --commit HEAD \
+  README.md docs/manuscript/README.md
+```
+
+For a rendered edition, run the project's own renderer in a clean checkout first. For example,
+if `make edition` produced `edition/index.html` and `edition/chapters/results.md`, record that
+command and supply the matching source revision.
+
+```bash
+uv run --frozen python scripts/check_document_links.py --repo /path/to/project \
+  --commit "$revision" --stage /path/to/edition --renderer 'make edition' \
+  index.html chapters/results.md
+```
+
+The first command reads both pages and destinations from the Git commit. The second reads
+pages and targets only inside the edition. The renderer argument is recorded as supplied.
+The operator must verify that the edition came from the recorded revision. Keep native
+validation and the renderer's own evidence alongside this report.
+
+The JSON records the exact commit, selected pages, number of relative paths checked, and
+each missing target with its referring page. Exit 0 indicates no missing paths, 1 indicates
+missing paths, and 2 indicates invalid input or an unreadable page. Review the count before
+claiming coverage. The checker reads CommonMark links, images, tables and HTML `href` and
+`src` attributes. It checks local path existence only. Use dedicated checks for fragment
+IDs, absolute or site-root URLs, custom HTML bases, dynamically generated links and PDFs.
+
 ## Readiness (the repository's own gate)
 
 This repository is measured against the `org` tier. `--github` is required for a `0`/`1`
