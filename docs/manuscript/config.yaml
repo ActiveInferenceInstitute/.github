@@ -1,4 +1,9 @@
 paper:
+  frontmatter:
+    - front_steps.md
+  cover:
+    image: figures/cover.png
+    alt: "Five readiness outcomes distinguish exclusions, unavailable evidence, passing tests, accepted failures and unresolved failures."
   title: A Reproducible Repository Readiness Standard for the Active Inference Institute
   subtitle: Declarative criteria, fail-closed checks, and publication boundaries
 authors:
