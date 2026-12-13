@@ -1,6 +1,7 @@
 """Check selected reader pages against a commit or a separate rendered edition."""
 
 import argparse
+import hashlib
 import json
 import posixpath
 import re
@@ -110,6 +111,7 @@ def check(
                 pages.append(path)
         if public_guides and not pages:
             raise ValueError("No tracked public guides at this revision")
+    digests: dict[str, str] = {}
     checked = 0
     missing = []
     for page in sorted(set(pages)):
@@ -119,7 +121,9 @@ def check(
             file = staged(stage, page)
             if file is None or not file.is_file():
                 raise ValueError(f"Missing staged page: {page}")
-            source = file.read_text(encoding="utf-8")
+            data = file.read_bytes()
+            digests[page] = hashlib.sha256(data).hexdigest()
+            source = data.decode("utf-8")
         else:
             source = git(repo, "cat-file", "blob", f"{commit}:{page}").decode()
         for target in links(page, source):
@@ -132,17 +136,25 @@ def check(
             name = posixpath.normpath(
                 posixpath.join(posixpath.dirname(page), unquote(url.path, errors="strict"))
             )
-            if (
-                name.startswith(("/", "../"))
-                or name == ".."
-                or (staged(stage, name) is None if stage else name not in tracked)
-            ):
-                missing.append({"page": page, "target": target})
+            outside = name.startswith(("/", "../")) or name == ".."
+            if not outside and stage:
+                item = staged(stage, name)
+                if item is not None and item.is_dir():
+                    continue
+                if item is not None and item.is_file():
+                    if name not in digests:
+                        with item.open("rb") as stream:
+                            digests[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+                    continue
+            elif not outside and name in tracked:
+                continue
+            missing.append({"page": page, "target": target})
     return {
         "mode": "staged" if stage else "tracked",
         "commit": commit,
         "stage": str(stage) if stage else None,
         "renderer": renderer,
+        **({"sha256": digests} if stage else {}),
         "pages": sorted(set(pages)),
         "checked": checked,
         "missing": missing,
@@ -166,9 +178,18 @@ def main() -> int:
         metavar="OWNER/REPO",
         help="Count links to this repository by page without logging its name",
     )
+    parser.add_argument(
+        "--paired-guide",
+        action="append",
+        default=[],
+        metavar="PAGE",
+        help="Check this tracked guide alongside staged pages. Repeat for more guides.",
+    )
     parser.add_argument("pages", nargs="*", help="Page paths relative to the selected root")
     args = parser.parse_args()
     try:
+        if args.paired_guide and (not args.stage or args.stage.resolve() == args.repo.resolve()):
+            raise ValueError("--paired-guide requires a separate staging directory")
         result = check(
             args.repo,
             args.commit,
@@ -178,10 +199,23 @@ def main() -> int:
             public_guides=args.public_guides,
             deny_github_repo=tuple(args.deny_github_repo),
         )
+        failed = bool(result["missing"] or result["disallowed"])
+        if args.paired_guide:
+            # Reuse the resolved object ID even if a branch moves during the check.
+            tracked = check(
+                args.repo,
+                str(result["commit"]),
+                args.paired_guide,
+                None,
+                None,
+                deny_github_repo=tuple(args.deny_github_repo),
+            )
+            failed |= bool(tracked["missing"] or tracked["disallowed"])
+            result = {"mode": "paired", "tracked": tracked, "staged": result}
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
     print(json.dumps(result, indent=2))
-    return int(bool(result["missing"] or result["disallowed"]))
+    return int(failed)
 
 
 if __name__ == "__main__":
