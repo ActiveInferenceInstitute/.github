@@ -1,0 +1,88 @@
+{
+  "reviewed": "2026-12-14",
+  "archives": [
+    {
+      "repository": "ActiveInferenceInstitute/Active_Inference_Un0",
+      "commit": "ae21d24e18f9eb7adae7a891c8e8b99e4a8d23ea",
+      "tree": "4b21ad7438850750226dcc599dee34b2fea383c9",
+      "guides": 11,
+      "relative_targets": 21,
+      "affected_pages": {},
+      "reader_page": "README.md",
+      "reader_sha256": "35e4ef0f574715ce7eb19f1d3e074a67c849212b3eaf90b85f1741fec6d38f1c",
+      "anonymous_http": 200,
+      "missing": 0
+    },
+    {
+      "repository": "ActiveInferenceInstitute/Bots",
+      "commit": "2801ec93da2a029ae2787dca01d84ce7f4830a9b",
+      "tree": "479f97ad0adbe7025081396903851fac04586bf0",
+      "guides": 11,
+      "relative_targets": 20,
+      "affected_pages": {},
+      "reader_page": "README.md",
+      "reader_sha256": "a28493fbe7377b49de60947cf1a62b65e89e59c86ebf559d5ec68d52f51dba1a",
+      "anonymous_http": 200,
+      "missing": 0
+    },
+    {
+      "repository": "ActiveInferenceInstitute/GEN24",
+      "commit": "9ccd643ed58e5315fa173cdd8bcc823b63ded733",
+      "tree": "33738bcee703c5d3a7e56ffda99b8b1603a92d85",
+      "guides": 19,
+      "relative_targets": 120,
+      "affected_pages": {
+        ".aii/README.md": "02c942d563f4a6cdd985743837fa881a649c6bd2c5829a755066a967d5cb6c41",
+        "README.md": "fe3f82d83323db6181084d7ae340c3e84693fb348c4e36b3588e137f4b11933c"
+      },
+      "reader_page": ".aii/docs/INTEGRATION.md",
+      "reader_sha256": "9782a462e09c268a601a75b7cc273acd7826d2de446fd8dc6314fa1091018647",
+      "anonymous_http": 200,
+      "missing": 0
+    },
+    {
+      "repository": "ActiveInferenceInstitute/ISSS",
+      "commit": "7374891d7d3fd07a8122370d1b65d01b295ce1a2",
+      "tree": "cede225922804d2f99baa8665475bebe4b411c6a",
+      "guides": 14,
+      "relative_targets": 94,
+      "affected_pages": {
+        "AGENTS.md": "ea913e0e9de442bcf51a9b6a6fdc93ab4979aeffe8f667fd547f9987892a2d06",
+        "README.md": "9439541502e17da8d79ccaccc173d79b1bd767195280233e43c5ba4f56231341"
+      },
+      "reader_page": ".aii/docs/INTEGRATION.md",
+      "reader_sha256": "b09ea06221e3d5ac8c034d7c90613e46a266d0abb88d7b9398482416609d8064",
+      "anonymous_http": 200,
+      "missing": 0
+    },
+    {
+      "repository": "ActiveInferenceInstitute/Research-Discovery-Engine",
+      "commit": "948b34c7615273f8c2342fdefe874844ece660c2",
+      "tree": "e915606c36375f362b85d3618b5be405c87a69ea",
+      "guides": 24,
+      "relative_targets": 112,
+      "affected_pages": {
+        ".aii/README.md": "4ec2337259362f7b3e6aa6f0d8ec3ca11994a121af51f41a8e4b0afc7e91f589",
+        "README.md": "2f970be53282f942dfa104594f4ebad635999523248167dbfd4f9fe75c3a58df"
+      },
+      "reader_page": ".aii/docs/INTEGRATION.md",
+      "reader_sha256": "381e21512723cf2ef67aae5f1df1eb28932b47cd3d738eb34ffb9d1693a172da",
+      "anonymous_http": 200,
+      "missing": 0
+    },
+    {
+      "repository": "ActiveInferenceInstitute/gen25",
+      "commit": "55240bc67e0d3e5bf9e60225482c5a954e3acb52",
+      "tree": "9b56435ee4d409421ad38ec5887749b9f48c0383",
+      "guides": 18,
+      "relative_targets": 149,
+      "affected_pages": {
+        "docs/sidecar.md": "c17dd12213f318d4d50cd4d9c8568ce08a68bb1f3c22ae02ccde626a5ec43485"
+      },
+      "reader_page": ".aii/docs/INTEGRATION.md",
+      "reader_sha256": "b5b25df4e5ab217ecd9e41b64c8f0b19b9e07b34fa80e035b37d420fcd80fd3f",
+      "anonymous_http": 200,
+      "missing": 0
+    }
+  ]
+}
