@@ -39,3 +39,7 @@ fixtures here — every test is offline by design.
 
 `tests/test_audit_required_contexts.py` exercises the required-context auditor.
 Hosted required-context naming still depends on the canary and adoption contracts.
+
+For [native scanner coverage](../docs/guides/testing.md#native-alert-access-receipt),
+use [the read-only collector](audit_alert_access.py) and
+[the offline comparison](compare_alert_access.py). Keep individual receipts local.
