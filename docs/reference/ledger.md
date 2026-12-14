@@ -4,6 +4,7 @@ The [December 14, 2026 snapshot](../../standards/public-ledger.json)
 covers all 60 active repositories in the [captured public
 inventory](../../standards/public-inventory.json). The six archived public
 repositories remain identifiable by `archived: true` in that inventory.
+Use the [archived reading routes](archives.md) for their historical documentation.
 They have no rows in this measurement. The scope contains public projects
 only. A private count of zero means no private projects were measured here.
 The [November snapshot](https://github.com/ActiveInferenceInstitute/.github/blob/d518df52bf9255c355fe9323ca9507889c09a4e9/standards/public-ledger.json)
@@ -178,3 +179,36 @@ Because the boundary command needs a scope table it is an **owner-operated** che
 where the private scope lives. The public CI gate runs the criterion-level version instead and
 cannot prove the wider claim on its own. See [`standard.md`](standard.md) for the tier rules and
 [`../../standards/README.md`](../../standards/README.md) for the human contract.
+
+## Review archived reading routes
+
+The [archive guide](archives.md) helps readers open public documentation at
+the revision they are citing. The [review record](archive-review.json)
+supplements the inventory, whose archived rows carry no commit ID. Keep
+these observations outside active readiness counts.
+
+To repeat the offline check from the standards checkout, run the following.
+
+```bash
+uv run --frozen python scripts/build_archive_guide.py --check docs/reference/archives.md
+```
+
+This compares the exact generated page with the saved copy and checks
+membership against the archived public entries. Exit code 1 indicates a
+changed page or record. Exit code 2 indicates incomplete or invalid inputs.
+The offline check cannot confirm a live URL or establish a new source revision.
+
+For a fresh review, capture the current public default commit and tree for
+each archive. Run the [public guide selector](../guides/testing.md#links-in-authoring-pages-and-rendered-manuscripts)
+on those exact objects with the same restricted-destination policy as for
+active projects. Record the selected page count, relative paths checked,
+missing paths and SHA-256 digests of affected pages. Omit restricted URLs.
+Open each suggested reader page without signing in. Confirm HTTP 200 and
+hash the raw file from that revision. A page with historical references
+may still explain the project without requiring access to those dependencies.
+
+If an observation is missing or a path fails, retain the dated guide and
+investigate before publishing a new snapshot. After reviewing the JSON,
+run the builder without `--check` to inspect its Markdown output. Review
+the record and the corresponding guide together. Leave archived files and
+earlier ledger measurements intact.

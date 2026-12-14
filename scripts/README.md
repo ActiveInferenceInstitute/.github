@@ -11,6 +11,7 @@ pinned in `uv.lock`; see [`../docs/reference/checker.md`](../docs/reference/chec
 | [`document_receipt.py`](document_receipt.py) | Compares a [native manuscript receipt](../docs/guides/testing.md#check-the-edition-against-its-build-receipt) with the selected Git inputs and staged artifacts when `--render-receipt` is supplied. |
 | `check_readiness.py` | Evaluates the criterion catalogue against one repository (`--repo`) or a fleet (`--all`), as a report or a blocking gate. |
 | [`reconcile_public_ledger.py`](reconcile_public_ledger.py) | Checks public membership and, with `--check-revisions`, the selected default branches and commits. |
+| [`build_archive_guide.py`](build_archive_guide.py) | Build or [check the archived reading routes](../docs/reference/ledger.md#review-archived-reading-routes) against the public inventory and dated observations. |
 | `build_public_ledger.py` | Builds `../standards/public-ledger.json` from a fleet report and the scope table, refusing any private repository name. |
 | `check_ledger_boundary.py` | The `boundary` command: scans a ledger against the scope table and fails on any private name or URL, quoted or not. |
 | `audit_required_contexts.py` | Compares required default-branch checks with workflow and adoption contracts. |
