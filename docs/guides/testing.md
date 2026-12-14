@@ -42,6 +42,38 @@ scope or one or more endpoints could not be observed. This check does not change
 scan dependency versions, or establish coverage of released install profiles. The remaining scope
 is tracked in [the native-alert inventory issue](https://github.com/ActiveInferenceInstitute/.github/issues/21).
 
+### Compare visibility before interpreting the counts
+
+Save each observation separately and supply them in collection order. The receipt stores
+only the UTC date, so observations from the same day need an external ordering record.
+A nonzero collection exit may still supply usable rows. Compare the two saved receipts
+offline with [the comparison command](../../scripts/compare_alert_access.py).
+
+```bash
+uv run --frozen python scripts/compare_alert_access.py before.json after.json
+```
+
+Each scanner has seven counts for repositories observed on the same default branch.
+Their sum must equal `same_branch`. For example, if one formerly positive endpoint is
+now empty and another returns 403, expect one `open_to_empty` and one `visibility_lost`.
+An unreadable response with HTTP 200 also counts as unavailable. Restored visibility
+and continuous unavailability have their own counts. A branch change, arrival or
+departure goes into the scope totals only. If repository discovery failed, even the
+scope difference is unknown. A repeated active repository in discovery invalidates
+that observation because pagination may have omitted other repositories.
+
+| Exit | Interpretation |
+| --- | --- |
+| 0 | Both receipts covered the same repositories, branches and scanners with observable responses. Open results may remain. |
+| 2 | The input was unreadable, inconsistent or out of chronological order. Collect fresh receipts. |
+| 3 | Scope changed or coverage was incomplete. Check the local originals before acting. |
+
+The aggregate omits repository names, branch names and finding details. Retain the
+original observations privately. Branch names can point to different commits. Use the
+[committed dependency inventory](dependency-inventory.md) at each source revision
+and the project's release checks to investigate changes. An empty response cannot
+establish which code shipped, why a finding disappeared or whether a fix was effective.
+
 ## Lint
 
 ```bash
