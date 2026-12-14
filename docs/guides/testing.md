@@ -161,12 +161,46 @@ check resolves paths inside the supplied edition. A missing path or a
 disallowed repository in either report fails the command. Keep both reports
 so that a repair to a public link cannot conceal a missing figure.
 
-The staged `sha256` map identifies the selected pages and the regular files
-directly linked from them. A directory link checks existence only. Preserve
+The tracked `sha256` map identifies the exact bytes read from Git for each
+checked guide. The staged `sha256` map identifies the selected pages and the
+regular files directly linked from them. A directory link checks existence only. Preserve
 the native build record with this report. The renderer string records what
 you ran and cannot establish the origin of a supplied edition. Continue
 running the project's native checks for citations, equations, anchors and
 publication metadata.
+
+### Include generated guides alongside an edition
+
+Listing only the root README can leave a generated `.aii/README.md` or a
+new manuscript guide unchecked. Use `--paired-public-guides` for the same
+tracked selection as `--public-guides` while keeping the positional paths
+relative to the staged edition. Add `--paired-guide` for pages outside the
+selection. The checker visits a guide only once even when selected twice.
+
+For example, follow the [Skills build instructions](https://github.com/ActiveInferenceInstitute/aii-active-inference-skills/blob/4139689457333bf851322b07abd2eaa05156f60c/docs/manuscript/README.md#check-and-render)
+in a clean Skills checkout. Then run the following from the standards
+checkout. Use the source revision and renderer command from your build.
+
+```bash
+project=/path/to/aii-active-inference-skills
+revision=$(git -C "$project" rev-parse HEAD)
+uv run --frozen python scripts/check_document_links.py \
+  --repo "$project" --commit "$revision" --paired-public-guides \
+  --paired-guide docs/guides/worked-visuals.md \
+  --stage "$project/dist/manuscript" \
+  --renderer 'python scripts/render_manuscript.py --template-dir ../template' \
+  web/index.html
+```
+
+Review `tracked.pages` for generated guides, then compare the rendered file
+digests with the build receipt. The selected guide set does not include every
+Markdown file. Inspect any project-specific authoring pages in addition to
+the defaults. Both sides apply any supplied `--deny-github-repo` policy.
+For a generated page that directs readers to a restricted destination, fix
+the source template, regenerate, commit and rerun against the new revision.
+Use the repository's own public documentation for context. Preserve
+machine-readable declarations and historical receipts. Verify replacement
+URLs without signing in before reporting public availability.
 
 ## Readiness (the repository's own gate)
 
