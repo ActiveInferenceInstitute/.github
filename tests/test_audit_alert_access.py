@@ -69,3 +69,32 @@ def test_live_payload_is_reduced_to_presence(
     monkeypatch.setattr(audit, "gh_json", lambda *_args, **_kwargs: {"message": "unusable"})
     record = audit.observe(audit.Repository(f"{audit.ORG}/Example", "main"), "dependabot", Client())
     assert record.state == "unavailable"
+
+
+@pytest.mark.parametrize("second", ["main", "moved"])
+def test_repeated_repository_in_discovery_loses_scope(
+    audit: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    second: str,
+) -> None:
+    def payload(path: str, timeout: int) -> list[dict[str, object]]:
+        return [
+            {
+                "full_name": f"{audit.ORG}/{name}",
+                "default_branch": branch,
+                "private": False,
+                "archived": False,
+            }
+            for name, branch in [("Example", "main"), ("example", second)]
+        ]
+
+    class Client:
+        def get(self, endpoint: str) -> int:
+            return 403
+
+    monkeypatch.setattr(audit, "GhCliClient", Client)
+    monkeypatch.setattr(audit, "gh_json", payload)
+    assert audit.main() == 3
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == "unavailable" and not report["observations"]
