@@ -1,34 +1,34 @@
 {
-  "schema": "aii-host-skill-bundle/v1",
+  "host_baseline": "422409a35666a22ab368fd7b5c48819a01f6303c",
   "host_repository": "ActiveInferenceInstitute/.github",
-  "host_baseline": "01ebf9607e4cf1c109cb6e6c4ccb5eb8e820c672",
-  "skills_source": {
-    "repository": "ActiveInferenceInstitute/aii-active-inference-skills",
-    "commit": "a51b4323f4aab07011948cb223203b9410a256e5"
-  },
+  "schema": "aii-host-skill-bundle/v1",
   "selected_ids": [
     "aii-check-readiness"
   ],
   "selection": {
-    "repository": "ActiveInferenceInstitute/.github",
-    "revision": "4c20bcb63022cff16614cc6568ce71f4a2b8f4a6",
-    "url": "https://github.com/ActiveInferenceInstitute/.github/blob/4c20bcb63022cff16614cc6568ce71f4a2b8f4a6/standards/README.md",
     "direct_skills": [
       "aii-check-readiness"
     ],
     "prerequisite_skills": [],
+    "repository": "ActiveInferenceInstitute/.github",
+    "revision": "4c20bcb63022cff16614cc6568ce71f4a2b8f4a6",
     "routes": [
       {
-        "route_id": "repo-1447254859",
+        "qualification": "reference",
         "revision": "4c20bcb63022cff16614cc6568ce71f4a2b8f4a6",
-        "url": "https://github.com/ActiveInferenceInstitute/.github/blob/4c20bcb63022cff16614cc6568ce71f4a2b8f4a6/standards/README.md",
+        "route_id": "repo-1447254859",
+        "run_ids": [],
         "runtime": null,
         "skills": [
           "aii-check-readiness"
         ],
-        "qualification": "reference",
-        "run_ids": []
+        "url": "https://github.com/ActiveInferenceInstitute/.github/blob/4c20bcb63022cff16614cc6568ce71f4a2b8f4a6/standards/README.md"
       }
-    ]
+    ],
+    "url": "https://github.com/ActiveInferenceInstitute/.github/blob/4c20bcb63022cff16614cc6568ce71f4a2b8f4a6/standards/README.md"
+  },
+  "skills_source": {
+    "commit": "bf2042e70430b9ec5787559c7fca26b87d3c15aa",
+    "repository": "ActiveInferenceInstitute/aii-active-inference-skills"
   }
 }
