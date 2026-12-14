@@ -6,6 +6,7 @@ pinned in `uv.lock`; see [`../docs/reference/checker.md`](../docs/reference/chec
 
 | Script | What it does |
 | --- | --- |
+| [`review_local_gnn.py`](review_local_gnn.py) | Compare scoped test logs, execution fields and a captured PR status. See [local GNN review](../docs/guides/local-gnn.md). |
 | [`dependency_inventory.py`](dependency_inventory.py) | Read exact committed package records without installing them. See the [comparison guide](../docs/guides/dependency-inventory.md). |
 | [`check_document_links.py`](check_document_links.py) | Checks tracked and staged pages separately. Pair discovered guides with an edition using `--paired-public-guides` and add pages with `--paired-guide`. Records digests for both scopes. See the [two checks](../docs/guides/testing.md#links-in-authoring-pages-and-rendered-manuscripts). |
 | [`document_receipt.py`](document_receipt.py) | Compares a [native manuscript receipt](../docs/guides/testing.md#check-the-edition-against-its-build-receipt) with the selected Git inputs and staged artifacts when `--render-receipt` is supplied. |
