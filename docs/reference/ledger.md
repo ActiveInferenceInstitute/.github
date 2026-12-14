@@ -1,7 +1,7 @@
 # The public readiness ledger
 
-The [December 12, 2026 snapshot](../../standards/public-ledger.json)
-covers all 55 active repositories in the [captured public
+The [December 13, 2026 snapshot](../../standards/public-ledger.json)
+covers all 59 active repositories in the [captured public
 inventory](../../standards/public-inventory.json). The six archived public
 repositories remain identifiable by `archived: true` in that inventory.
 They have no rows in this measurement. The scope contains public projects
@@ -10,12 +10,17 @@ The [November snapshot](https://github.com/ActiveInferenceInstitute/.github/blob
 retains its original public rows and private aggregate.
 
 Each active row names its default branch and the exact commit measured by
-[the checker at this revision](https://github.com/ActiveInferenceInstitute/.github/blob/d518df52bf9255c355fe9323ca9507889c09a4e9/scripts/check_readiness.py).
+[the checker at this revision](https://github.com/ActiveInferenceInstitute/.github/blob/a79bb4b08582675630b049f91c3adcbd9f81e729/scripts/check_readiness.py).
 The checker ran in both report and gate modes with GitHub reads enabled
-and waiver date `2026-12-12`. For each repository, both modes produced the
-same JSON. Coverage measures inclusion. At those revisions, 53 of the 55
-projects had blocking readiness findings. A project's own release tests
-have a separate scope.
+and waiver date `2026-12-13`. For each repository, both modes produced the
+same JSON. Across 5,133 criterion results, 943 failed. Of those failures,
+455 were blocking and affected 53 projects. No checks were unavailable
+or waived. A project's own release tests have a separate scope.
+
+The [publication tools](../guides/scientific-publishing.md) enter this
+snapshot as Python libraries. Each of the four has five advisory findings
+and no blocking failures. Review the individual criterion evidence before
+adopting a tool in a release workflow.
 
 > **Never hand-edit either snapshot.** Capture the inventory from GitHub
 > and generate the ledger with `scripts/build_public_ledger.py`. Keep the
@@ -32,9 +37,9 @@ uv run --frozen python scripts/reconcile_public_ledger.py \
 ```
 
 For this capture, the canonical membership digest is
-`517ba175d5c85071cae42ed0adf8c8db5a5612833f8a39dd758963284539ea74`.
+`373aa29b91421d3908fddc78c9ea91254076fdd9d5e0eeb4c1d0ce0dbc3ee7f6`.
 The selected revisions digest is
-`3b7d7f66542512dbaff251ba4785a8c446035f3eaf55f4de7a254b0633bd801e`.
+`c087932812028c0306a032b32777bddd925feb135a510e1ff7c3918799e1b9cc`.
 The latter hashes the sorted active triples of repository name, default
 branch and exact commit. A later merge, including publication of this
 snapshot, can advance a branch.
