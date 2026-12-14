@@ -13,6 +13,18 @@ Two properties hold everywhere in this repository:
 - **`unavailable` is never `pass`.** A criterion that could not be measured says so, and `--check`
   then refuses to certify the repository.
 
+## Review a cross-repository documentation change
+
+- Check the [organization profile](profile/README.md) for the reader's entry
+  point and the [documentation index](docs/README.md) for the operator's path.
+  Use published, public repository URLs in both.
+- Reproduce new command examples in a clean directory. For publication and
+  dependency comparisons, follow the [worked example](docs/guides/scientific-publishing.md)
+  and record the selected inputs and outputs.
+- A guide can explain a readiness criterion. Changes to its definition belong
+  in the [tier catalog](standards/tiers.yaml) and the checker tests.
+  Regenerate the ledger only through the documented measurement procedure.
+
 ## Layout
 
 | Path | Purpose |

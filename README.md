@@ -8,6 +8,18 @@ Organization-wide defaults for the [Active Inference Institute](https://github.c
 - [Development](#development): install, lint, typecheck and test
 - [`TODO.md`](TODO.md): known gaps and owner decisions
 
+## Choose a maintenance task
+
+| Task | Evidence to inspect |
+| --- | --- |
+| Check one repository | [Checker guide](docs/reference/checker.md) and the repository's tier and waivers |
+| Compare dependency versions | [Dependency inventory](docs/guides/dependency-inventory.md) and the exact lockfile at each revision |
+| Trace a scientific statement | [Publishing walkthrough](docs/guides/scientific-publishing.md) with a source revision, statement ID and assumptions |
+| Review public coverage | [Ledger procedure](docs/reference/ledger.md) and the [captured public inventory](standards/public-inventory.json) |
+
+The ledger describes a dated measurement. Before interpreting a finding,
+compare the measured commit with the revision you are reviewing.
+
 ## Documentation
 
 The modular documentation lives in [`docs/`](docs/README.md):
