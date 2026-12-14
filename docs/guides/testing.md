@@ -188,12 +188,13 @@ uv run --frozen python scripts/check_document_links.py \
   --repo "$project" --commit "$revision" --paired-public-guides \
   --paired-guide docs/guides/worked-visuals.md \
   --stage "$project/dist/manuscript" \
+  --render-receipt "$project/dist/manuscript/render-receipt.json" \
   --renderer 'python scripts/render_manuscript.py --template-dir ../template' \
   web/index.html
 ```
 
-Review `tracked.pages` for generated guides, then compare the rendered file
-digests with the build receipt. The selected guide set does not include every
+Review `tracked.pages` for generated guides and inspect `staged.receipt.findings`.
+The selected guide set does not include every
 Markdown file. Inspect any project-specific authoring pages in addition to
 the defaults. Both sides apply any supplied `--deny-github-repo` policy.
 For a generated page that directs readers to a restricted destination, fix
@@ -201,6 +202,30 @@ the source template, regenerate, commit and rerun against the new revision.
 Use the repository's own public documentation for context. Preserve
 machine-readable declarations and historical receipts. Verify replacement
 URLs without signing in before reporting public availability.
+
+### Check the edition against its build receipt
+
+Two editions can have identical HTML links and different PDFs. For the
+[Skills renderer](https://github.com/ActiveInferenceInstitute/aii-active-inference-skills/blob/4139689457333bf851322b07abd2eaa05156f60c/scripts/render_manuscript.py)
+and other producers of `aii-manuscript-render/v1`, supply `--render-receipt`
+as above. Use the exact source commit the renderer recorded. A merge with
+the same tree has a different commit ID. Render again to verify that revision.
+
+The checker compares every declared input with a regular Git blob at that
+commit and every listed output with the staged bytes, including unlinked
+files. It records the receipt SHA-256, revision, file counts and findings.
+
+| Finding | What to check |
+| --- | --- |
+| `revision` or `dirty` | The recorded source differs from the requested commit or the renderer reported local edits. |
+| `source` or `artifact` | A declared file is missing, outside the selected root or differs from its recorded digest. |
+| `unlisted` | The receipt omits a checked page or directly linked regular file. |
+
+Findings fail the check with exit code 1. An invalid record or an invocation
+without a stage exits with code 2. Omit the option for link checks alone.
+A match establishes consistency with the supplied receipt. It cannot
+authenticate its issuer, certify the build process or audit unlisted files
+outside the link check. Keep the native build evidence.
 
 ## Readiness (the repository's own gate)
 

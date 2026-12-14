@@ -333,3 +333,107 @@ def test_paired_discovery_includes_generated_guides_at_the_same_commit(
     assert extra["staged"]["missing"] == missing["staged"]["missing"]
     invoke(repo, 2, *args, "--paired-public-guides", "--public-guides", "index.html")
     invoke(repo, 2, "--paired-public-guides", "--stage", str(repo), "--renderer", "make", "x.md")
+
+
+def write_receipt(repo: Path, stage: Path) -> Path:
+    stage.mkdir()
+    (stage / "index.html").write_text('<img src="cover.png">')
+    (stage / "cover.png").write_bytes(b"cover")
+    (stage / "paper.pdf").write_bytes(b"print edition")
+    source = "docs/model (A).md"
+    receipt = {
+        "schema": "aii-manuscript-render/v1",
+        "source": {"revision": git(repo, "rev-parse", "HEAD"), "dirty": False},
+        "inputs": {source: hashlib.sha256((repo / source).read_bytes()).hexdigest()},
+        "artifacts": {x.name: hashlib.sha256(x.read_bytes()).hexdigest() for x in stage.iterdir()},
+    }
+    path = stage / "render-receipt.json"
+    path.write_text(json.dumps(receipt))
+    return path
+
+
+def test_paired_receipt_checks_source_and_unlinked_artifacts(repo: Path, tmp_path: Path) -> None:
+    stage = tmp_path / "edition"
+    receipt = write_receipt(repo, stage)
+    args = (
+        "--stage",
+        str(stage),
+        "--renderer",
+        "build",
+        "--paired-guide",
+        "docs/model (A).md",
+        "--render-receipt",
+        str(receipt),
+        "index.html",
+    )
+    (repo / "docs/model (A).md").write_text("local change")
+    clean = invoke(repo, 0, *args)
+    proof = clean["staged"]["receipt"]
+    assert proof["sha256"] == hashlib.sha256(receipt.read_bytes()).hexdigest()
+    assert proof["sources"] == 1 and proof["artifacts"] == 3
+    assert not proof["findings"] and "receipt" not in clean["tracked"]
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "edit")
+    mismatch = invoke(repo, 1, *args)
+    assert mismatch["staged"]["receipt"]["findings"] == [
+        {"kind": "revision"},
+        {"kind": "source", "path": "docs/model (A).md"},
+    ]
+    assert not mismatch["tracked"]["missing"] and not mismatch["staged"]["missing"]
+    assert invoke(repo, 0, "--commit", "HEAD^", *args) == clean
+    (stage / "cover.png").write_bytes(b"updated")
+    (stage / "paper.pdf").unlink()
+    result = invoke(repo, 1, "--commit", "HEAD^", *args)
+    assert result["staged"]["receipt"]["findings"] == [
+        {"kind": "artifact", "path": "cover.png"},
+        {"kind": "artifact", "path": "paper.pdf"},
+    ]
+    assert not result["staged"]["missing"]
+
+
+def test_receipt_rejects_unrecorded_assets_and_dirty_builds(repo: Path, tmp_path: Path) -> None:
+    stage = tmp_path / "edition"
+    receipt = write_receipt(repo, stage)
+    data = json.loads(receipt.read_bytes())
+    data["source"]["dirty"] = True
+    del data["artifacts"]["cover.png"]
+    receipt.write_text(json.dumps(data))
+    args = ("--stage", str(stage), "--renderer", "make", "--render-receipt", str(receipt))
+    assert invoke(repo, 1, *args, "index.html")["receipt"]["findings"] == [
+        {"kind": "dirty"},
+        {"kind": "unlisted", "path": "cover.png"},
+    ]
+    page = stage / "index.html"
+    page.write_text(page.read_text() + '<a href="https://github.com/example/denied">Source</a>')
+    result = invoke(repo, 1, *args, "--deny-github-repo", "example/denied", "index.html")
+    assert result["disallowed"] == [{"page": "index.html", "occurrences": 1}]
+    assert {"kind": "artifact", "path": "index.html"} in result["receipt"]["findings"]
+    assert "example/denied" not in json.dumps(result)
+    data["source"]["dirty"] = 0
+    receipt.write_text(json.dumps(data))
+    invoke(repo, 2, *args, "index.html")
+    invoke(repo, 2, "--render-receipt", str(receipt), "docs/guide.md")
+
+
+def test_receipt_refuses_ambiguous_or_unsafe_records(repo: Path, tmp_path: Path) -> None:
+    stage = tmp_path / "edition"
+    receipt = write_receipt(repo, stage)
+    args = ("--stage", str(stage), "--renderer", "make", "--render-receipt", str(receipt))
+    valid = receipt.read_text()
+    for malformed in (
+        valid.replace('"schema":', '"schema":"unused","schema":'),
+        valid.replace("aii-manuscript-render/v1", "other/v1"),
+        valid.replace('"inputs":', '"unknown":'),
+        valid.replace('"paper.pdf":', '"../external.pdf":'),
+        valid.replace('"paper.pdf":', '"/absolute.pdf":'),
+        valid.replace('"paper.pdf":', '"./paper.pdf":'),
+        valid.replace(json.loads(valid)["artifacts"]["paper.pdf"], "not-a-digest"),
+    ):
+        receipt.write_text(malformed)
+        invoke(repo, 2, *args, "index.html")
+    receipt.write_text(valid)
+    (stage / "paper.pdf").rename(tmp_path / "outside.pdf")
+    (stage / "paper.pdf").symlink_to(tmp_path / "outside.pdf")
+    assert invoke(repo, 1, *args, "index.html")["receipt"]["findings"] == [
+        {"kind": "artifact", "path": "paper.pdf"}
+    ]
