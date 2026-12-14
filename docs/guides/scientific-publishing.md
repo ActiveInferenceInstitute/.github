@@ -96,3 +96,23 @@ Inspect the cover and graphical abstracts in monochrome. Verify that line patter
 alternative text and keyboard access to values convey the result without color.
 Finally, reproduce the plotted values from the model. Matching figure bytes
 establishes a reproducible rendering, while the model comparison tests the science.
+
+## Trace a change in scientific evidence
+
+The [Homeward profile](https://github.com/ActiveInferenceInstitute/aii-config/blob/ddd4deff759261422808647a03f7a43c109ec025/examples/homeward.json)
+compares two observation laws. In both calculations the posterior at sea is
+18/19. The cue probability falls from 57/128 to 19/128. A publication can
+therefore show the correct belief and still misreport the cue probability.
+
+From the [index checkout](https://github.com/ActiveInferenceInstitute/aii-evidence/tree/034fb0380d87001bd2a3189f88f4fcf738a3c575),
+run the example locally.
+
+```sh
+uv run --frozen aii-evidence index examples/homeward.json --changed weak/evidence@1
+```
+
+Look for three rows under review in `impact`. The changed probability affects
+the surprisal comparison and the figure. The posterior has a separate
+calculation. Use the [replay instructions](https://github.com/ActiveInferenceInstitute/aii-evidence/blob/034fb0380d87001bd2a3189f88f4fcf738a3c575/docs/replay.md)
+to connect the graph to the GNN export, the GEO calculation and the FEP
+worksheet. Check each assumption before reusing the example for another model.
