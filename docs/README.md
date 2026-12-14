@@ -13,7 +13,7 @@ the entry point for people who want to understand, run or extend that standard.
 | [`checker.md`](reference/checker.md) | The `check_readiness.py` checker: CLI, report schema, exit codes and determinism. |
 | [`ledger.md`](reference/ledger.md) | The public-only ledger: build, boundary rules and the machine-checked public/private split. |
 | [`workflows.md`](guides/workflows.md) | The reusable `workflow_call` workflows and the shared composite action. |
-| [`testing.md`](guides/testing.md) | Offline tests, lint, type checking and [paired checks of generated guides and rendered editions](guides/testing.md#include-generated-guides-alongside-an-edition). |
+| [`testing.md`](guides/testing.md) | Offline tests, lint, type checking and [paired checks of generated guides and rendered editions](guides/testing.md#include-generated-guides-alongside-an-edition) with optional [receipt verification](guides/testing.md#check-the-edition-against-its-build-receipt). |
 
 The human contract for the standard itself lives next to the data it describes:
 [`../standards/README.md`](../standards/README.md). The criterion catalogue is
