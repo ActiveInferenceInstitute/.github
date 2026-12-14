@@ -1,7 +1,7 @@
 # The public readiness ledger
 
-The [December 13, 2026 snapshot](../../standards/public-ledger.json)
-covers all 59 active repositories in the [captured public
+The [December 14, 2026 snapshot](../../standards/public-ledger.json)
+covers all 60 active repositories in the [captured public
 inventory](../../standards/public-inventory.json). The six archived public
 repositories remain identifiable by `archived: true` in that inventory.
 They have no rows in this measurement. The scope contains public projects
@@ -10,10 +10,10 @@ The [November snapshot](https://github.com/ActiveInferenceInstitute/.github/blob
 retains its original public rows and private aggregate.
 
 Each active row names its default branch and the exact commit measured by
-[the checker at this revision](https://github.com/ActiveInferenceInstitute/.github/blob/a79bb4b08582675630b049f91c3adcbd9f81e729/scripts/check_readiness.py).
+[the checker at this revision](https://github.com/ActiveInferenceInstitute/.github/blob/362ce5c7eb5b2ebf5e1e3ae7b3f23b653f20b64c/scripts/check_readiness.py).
 The checker ran in both report and gate modes with GitHub reads enabled
-and waiver date `2026-12-13`. For each repository, both modes produced the
-same JSON. Across 5,133 criterion results, 943 failed. Of those failures,
+and waiver date `2026-12-14`. For each repository, both modes produced the
+same JSON. Across 5,220 criterion results, 949 failed. Of those failures,
 455 were blocking and affected 53 projects. No checks were unavailable
 or waived. A project's own release tests have a separate scope.
 
@@ -21,6 +21,12 @@ The [publication tools](../guides/scientific-publishing.md) enter this
 snapshot as Python libraries. Each of the four has five advisory findings
 and no blocking failures. Review the individual criterion evidence before
 adopting a tool in a release workflow.
+
+The new [evidence index](https://github.com/ActiveInferenceInstitute/aii-evidence/tree/034fb0380d87001bd2a3189f88f4fcf738a3c575)
+adds a sixtieth active row. It passed all blocking criteria and has five
+advisory findings. The [previous public measurement](https://github.com/ActiveInferenceInstitute/.github/blob/362ce5c7eb5b2ebf5e1e3ae7b3f23b653f20b64c/standards/public-ledger.json)
+remains available. Use the [Homeward comparison](../guides/scientific-publishing.md#trace-a-change-in-scientific-evidence)
+to examine the separate question of which scientific results depend on a revision.
 
 > **Never hand-edit either snapshot.** Capture the inventory from GitHub
 > and generate the ledger with `scripts/build_public_ledger.py`. Keep the
@@ -37,9 +43,9 @@ uv run --frozen python scripts/reconcile_public_ledger.py \
 ```
 
 For this capture, the canonical membership digest is
-`373aa29b91421d3908fddc78c9ea91254076fdd9d5e0eeb4c1d0ce0dbc3ee7f6`.
+`2d50b2e0d5c6f98bb9145f45bcbd6996e2d83647a3a3191be7cb828275d1aea6`.
 The selected revisions digest is
-`c087932812028c0306a032b32777bddd925feb135a510e1ff7c3918799e1b9cc`.
+`4b922c42682f2751c35f0b8824a6016e5933efc99e094a4aa5097ad100cb4e11`.
 The latter hashes the sorted active triples of repository name, default
 branch and exact commit. A later merge, including publication of this
 snapshot, can advance a branch.
