@@ -118,7 +118,7 @@ flowchart LR
 | Repository | What it is |
 | --- | --- |
 | [Generalized_Notation_Notation](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation) | Methods for specifying, checking, rendering, executing and verifying Active Inference models (GNN) |
-| [fep_formal](https://github.com/ActiveInferenceInstitute/fep_formal) | Catalog of formally verified (Lean) theorems spanning the Free Energy Principle |
+| [fep_formal](https://github.com/ActiveInferenceInstitute/fep_formal) | Lean statements, assumptions, verification records and numerical examples for the Free Energy Principle |
 | [active_inference_language_model](https://github.com/ActiveInferenceInstitute/active_inference_language_model) | AILM: a fully explicit discrete language stack in pymdp |
 | [active_inference_battleship](https://github.com/ActiveInferenceInstitute/active_inference_battleship) | GNN-based Active Inference for Battleship, with a playable dashboard |
 | [policy_entanglement](https://github.com/ActiveInferenceInstitute/policy_entanglement) | Mean-field deformation framework for multi-stream policy ensembles |
@@ -127,6 +127,19 @@ flowchart LR
 | [Active_Fedference](https://github.com/ActiveInferenceInstitute/Active_Fedference) | Robust federated Active Inference research |
 | [active_inference_power](https://github.com/ActiveInferenceInstitute/active_inference_power) | Statistical-power simulation suite for adaptive studies |
 | [active_fractal_rabbit](https://github.com/ActiveInferenceInstitute/active_fractal_rabbit) | Closed-loop Active Inference research scaffold |
+
+## Reproduce a model or publish a result
+
+Start with the [worked publishing guide](https://github.com/ActiveInferenceInstitute/.github/blob/main/docs/guides/scientific-publishing.md).
+It follows a mathematical statement from its source to a numbered edition and checks the data behind a figure.
+
+| Task | Public tools |
+| --- | --- |
+| Inspect finite examples, plan an execution or coordinate a run | [gnn-models](https://github.com/ActiveInferenceInstitute/gnn-models), [gnn-execute](https://github.com/ActiveInferenceInstitute/gnn-execute), [gnn-orchestrate](https://github.com/ActiveInferenceInstitute/gnn-orchestrate) |
+| Route observations and inspect a recorded run | [gnn-router](https://github.com/ActiveInferenceInstitute/gnn-router), [gnn-viz](https://github.com/ActiveInferenceInstitute/gnn-viz) |
+| Check a conversion or compare mathematical representations | [gnn-connector](https://github.com/ActiveInferenceInstitute/gnn-connector), [gnn-categorical](https://github.com/ActiveInferenceInstitute/gnn-categorical) |
+| Verify source identities and compare software versions | [aii-config](https://github.com/ActiveInferenceInstitute/aii-config), [aii-software](https://github.com/ActiveInferenceInstitute/aii-software) |
+| Number a manuscript and create a figure with an accessible table | [aii-publish](https://github.com/ActiveInferenceInstitute/aii-publish), [aii-visualize](https://github.com/ActiveInferenceInstitute/aii-visualize) |
 
 ## Knowledge, ontology, and research tools
 
