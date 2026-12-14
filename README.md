@@ -16,6 +16,7 @@ Organization-wide defaults for the [Active Inference Institute](https://github.c
 | Compare dependency versions | [Dependency inventory](docs/guides/dependency-inventory.md) and the exact lockfile at each revision |
 | Trace a scientific statement | [Publishing walkthrough](docs/guides/scientific-publishing.md) with a source revision, statement ID and assumptions |
 | Review public coverage | [Ledger procedure](docs/reference/ledger.md) and the [captured public inventory](standards/public-inventory.json) |
+| Look up an archived project | [Public reading routes](docs/reference/archives.md) and the exact source revisions |
 
 The ledger describes a dated measurement. Before interpreting a finding,
 compare the measured commit with the revision you are reviewing.
