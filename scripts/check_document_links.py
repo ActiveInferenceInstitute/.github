@@ -78,8 +78,8 @@ def check(
     public_guides: bool = False,
     deny_github_repo: tuple[str, ...] = (),
 ) -> dict[str, object]:
-    if public_guides and (stage or pages):
-        raise ValueError("--public-guides selects tracked pages only, without page arguments")
+    if public_guides and stage:
+        raise ValueError("Public guide discovery requires a Git tree")
     if not pages and not public_guides:
         raise ValueError("Supply at least one page or --public-guides")
     if any(not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", s) for s in deny_github_repo):
@@ -101,6 +101,7 @@ def check(
             raise ValueError("Expected a staging directory")
     else:
         tree = git(repo, "ls-tree", "--full-tree", "-rtz", commit)
+        discovered = []
         for entry in tree.split(b"\0"):
             if not entry:
                 continue
@@ -108,9 +109,10 @@ def check(
             path = raw_path.decode()
             tracked.add(path)
             if public_guides and metadata.startswith(b"100") and GUIDES.fullmatch(path):
-                pages.append(path)
-        if public_guides and not pages:
+                discovered.append(path)
+        if public_guides and not discovered:
             raise ValueError("No tracked public guides at this revision")
+        pages.extend(discovered)
     digests: dict[str, str] = {}
     checked = 0
     missing = []
@@ -122,11 +124,10 @@ def check(
             if file is None or not file.is_file():
                 raise ValueError(f"Missing staged page: {page}")
             data = file.read_bytes()
-            digests[page] = hashlib.sha256(data).hexdigest()
-            source = data.decode("utf-8")
         else:
-            source = git(repo, "cat-file", "blob", f"{commit}:{page}").decode()
-        for target in links(page, source):
+            data = git(repo, "cat-file", "blob", f"{commit}:{page}")
+        digests[page] = hashlib.sha256(data).hexdigest()
+        for target in links(page, data.decode("utf-8")):
             if disallowed and github_repository(target) in disallowed:
                 violations[page] = violations.get(page, 0) + 1
             url = urlsplit(target)
@@ -154,7 +155,7 @@ def check(
         "commit": commit,
         "stage": str(stage) if stage else None,
         "renderer": renderer,
-        **({"sha256": digests} if stage else {}),
+        "sha256": digests,
         "pages": sorted(set(pages)),
         "checked": checked,
         "missing": missing,
@@ -179,6 +180,11 @@ def main() -> int:
         help="Count links to this repository by page without logging its name",
     )
     parser.add_argument(
+        "--paired-public-guides",
+        action="store_true",
+        help="Discover public guides alongside staged pages. Add --paired-guide for extras.",
+    )
+    parser.add_argument(
         "--paired-guide",
         action="append",
         default=[],
@@ -188,8 +194,11 @@ def main() -> int:
     parser.add_argument("pages", nargs="*", help="Page paths relative to the selected root")
     args = parser.parse_args()
     try:
-        if args.paired_guide and (not args.stage or args.stage.resolve() == args.repo.resolve()):
-            raise ValueError("--paired-guide requires a separate staging directory")
+        paired = args.paired_public_guides or bool(args.paired_guide)
+        if args.public_guides and (args.stage or args.pages):
+            raise ValueError("--public-guides selects tracked pages only, without page arguments")
+        if paired and (not args.stage or args.stage.resolve() == args.repo.resolve()):
+            raise ValueError("Paired guide checks require a separate staging directory")
         result = check(
             args.repo,
             args.commit,
@@ -200,7 +209,7 @@ def main() -> int:
             deny_github_repo=tuple(args.deny_github_repo),
         )
         failed = bool(result["missing"] or result["disallowed"])
-        if args.paired_guide:
+        if paired:
             # Reuse the resolved object ID even if a branch moves during the check.
             tracked = check(
                 args.repo,
@@ -208,6 +217,7 @@ def main() -> int:
                 args.paired_guide,
                 None,
                 None,
+                public_guides=args.paired_public_guides,
                 deny_github_repo=tuple(args.deny_github_repo),
             )
             failed |= bool(tracked["missing"] or tracked["disallowed"])

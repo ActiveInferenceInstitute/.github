@@ -1,5 +1,6 @@
 """Offline reader links on an immutable Git tree and in a fresh rendered edition."""
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -264,3 +265,71 @@ def test_pair_applies_policy_to_both_sides(repo: Path, tmp_path: Path) -> None:
     for mode in ("tracked", "staged"):
         assert report[mode]["disallowed"][0]["occurrences"] == 1
     assert "example/old" not in json.dumps(report).casefold()
+
+
+def test_paired_discovery_includes_generated_guides_at_the_same_commit(
+    repo: Path, tmp_path: Path
+) -> None:
+    stage = tmp_path / "edition"
+    stage.mkdir()
+    (stage / "index.html").write_text('<img src="cover.png">')
+    (stage / "cover.png").write_bytes(b"cover")
+    (repo / "docs/guide.md").write_text("[model](model%20%28A%29.md)")
+    (repo / ".aii").mkdir()
+    generated = repo / ".aii/README.md"
+    generated.write_text("[standard](https://github.com/example/private-standard)")
+    original = generated.read_bytes()
+    (repo / "docs/manuscript").mkdir()
+    (repo / "docs/manuscript/01_model.md").write_text("[staged](charts/overview.svg)")
+    (repo / "docs/validation").mkdir()
+    (repo / "docs/validation/claims.md").write_text("[manifest](../../output/table.csv)")
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "docs")
+    commit = git(repo, "rev-parse", "HEAD")
+    generated.write_text("[standard](../docs/guide.md)")
+    args = (
+        "--stage",
+        str(stage),
+        "--renderer",
+        "make edition",
+        "--deny-github-repo",
+        "Example/Private-Standard",
+    )
+    # A hand-picked root misses a generated guide. The full check must find it
+    # even when the working tree already contains a local repair.
+    invoke(repo, 0, *args, "--paired-guide", "docs/guide.md", "index.html")
+    pair = (*args, "--paired-public-guides", "index.html")
+    report = invoke(repo, 1, *pair)
+    assert report["mode"] == "paired"
+    assert report["tracked"]["commit"] == report["staged"]["commit"] == commit
+    assert report["tracked"]["pages"] == [".aii/README.md", "docs/guide.md", "docs/model (A).md"]
+    assert report["tracked"]["disallowed"] == [{"page": ".aii/README.md", "occurrences": 1}]
+    assert report["tracked"]["sha256"][".aii/README.md"] == hashlib.sha256(original).hexdigest()
+    assert "private-standard" not in json.dumps(report).casefold()
+    assert not report["tracked"]["missing"] and not report["staged"]["missing"]
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "fix")
+    assert invoke(repo, 0, *pair)["tracked"]["disallowed"] == []
+    (stage / "cover.png").unlink()
+    missing = invoke(repo, 1, *pair)
+    assert missing["tracked"]["disallowed"] == []
+    assert missing["staged"]["missing"] == [{"page": "index.html", "target": "cover.png"}]
+    invoke(repo, 2, "--paired-public-guides", "index.html")
+    extra = invoke(
+        repo,
+        1,
+        *args,
+        "--paired-public-guides",
+        "--paired-guide",
+        "docs/validation/claims.md",
+        "--paired-guide",
+        "docs/guide.md",
+        "index.html",
+    )
+    assert len(extra["tracked"]["pages"]) == 4
+    assert extra["tracked"]["missing"] == [
+        {"page": "docs/validation/claims.md", "target": "../../output/table.csv"}
+    ]
+    assert extra["staged"]["missing"] == missing["staged"]["missing"]
+    invoke(repo, 2, *args, "--paired-public-guides", "--public-guides", "index.html")
+    invoke(repo, 2, "--paired-public-guides", "--stage", str(repo), "--renderer", "make", "x.md")
