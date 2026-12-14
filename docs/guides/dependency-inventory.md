@@ -92,6 +92,10 @@ jq '[.files[] | select(.file=="bun.lock") | .records[]] |
 4. Repeat the check on the proposed commit and the distributed replacement. Include the
    release or qualification URL and an explicit result for each unresolved profile.
 
+For research software, [compare the model and its published outputs](scientific-publishing.md)
+in the locked and candidate environments. Check the assumptions, statement references
+and figure data that readers rely on.
+
 The [alert access audit](../../scripts/audit_alert_access.py) checks a separate question.
 An inaccessible scanner, an empty recognized file and a clean installed profile have
 different meanings. Keep those results separate when reviewing [issue #21](https://github.com/ActiveInferenceInstitute/.github/issues/21).
