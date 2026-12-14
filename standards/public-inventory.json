@@ -1,7 +1,7 @@
 [
   {
     "archived": false,
-    "commit": "d518df52bf9255c355fe9323ca9507889c09a4e9",
+    "commit": "a79bb4b08582675630b049f91c3adcbd9f81e729",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/.github",
     "private": false,
@@ -9,7 +9,7 @@
   },
   {
     "archived": false,
-    "commit": "d85bdcf71315766e8accfb1b1a47dd8611e9c075",
+    "commit": "fd8fb65fc42e9add297925e2b5e3e1ebb2e49a7a",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/act_inf_metaanalysis",
     "private": false,
@@ -17,7 +17,7 @@
   },
   {
     "archived": false,
-    "commit": "4f0951b4e3c9ab1ff291e97145e72b8c1958e5fc",
+    "commit": "31b99a800da1126977a1ae03f6d0cd4a2870969f",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/ActInf_RxInfer",
     "private": false,
@@ -25,7 +25,7 @@
   },
   {
     "archived": false,
-    "commit": "abac7f8192b8db5da981f0e21765557e3a16034f",
+    "commit": "8f79fa40a6516fc8212e8dd847aedb21823eb01e",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/active-computeference",
     "private": false,
@@ -33,7 +33,7 @@
   },
   {
     "archived": false,
-    "commit": "35213944379c7dca285da5175522f5768afdfc4e",
+    "commit": "9fb7aa059aa3faa8f5d6dca19de82b11983c95b0",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Active_Cardference",
     "private": false,
@@ -41,7 +41,7 @@
   },
   {
     "archived": false,
-    "commit": "2439d5564dbadf66c678e1444af4d23bf46f79bd",
+    "commit": "403744d480c5018d2f196d10c357b173486488b5",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Active_Chessference",
     "private": false,
@@ -49,7 +49,7 @@
   },
   {
     "archived": false,
-    "commit": "195b6c829689b930cf8045ccf2986d32d4fcaa62",
+    "commit": "361a9f63b1e8bf6c6fe2fefd116420b879303e12",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Active_Fedference",
     "private": false,
@@ -57,7 +57,7 @@
   },
   {
     "archived": false,
-    "commit": "f6c5cdd65e26d32d8c741c7378e6bdc2c1672658",
+    "commit": "2b01cb2736ac508a5834525d11eaa32cd0669255",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/active_fractal_rabbit",
     "private": false,
@@ -65,7 +65,7 @@
   },
   {
     "archived": false,
-    "commit": "2ac0578d1e082ad021a18606796a33c28be54081",
+    "commit": "096d4d2734ed14f1ac567cab03cc76a5658c2f4a",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Active_InferAnts",
     "private": false,
@@ -73,7 +73,7 @@
   },
   {
     "archived": false,
-    "commit": "eb2438788043ada369892277b06aad7a00bf9edd",
+    "commit": "847d0b88bce1d361dbd5bd910908a6827a7646ff",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/active_inference_battleship",
     "private": false,
@@ -81,7 +81,7 @@
   },
   {
     "archived": false,
-    "commit": "9df7d4105278ef2cb5ebe0b7ff81c5bb3a218b61",
+    "commit": "f1359698dbc85981d7de77266fb4730fbfad5878",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/active_inference_language_model",
     "private": false,
@@ -89,7 +89,7 @@
   },
   {
     "archived": false,
-    "commit": "884404fd8cd32847c52ebf754a34cf7069936b39",
+    "commit": "fe142c5bbbc8cc3ee86324b0a6972f1cd718e4a7",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Active_Inference_Ontology",
     "private": false,
@@ -97,7 +97,7 @@
   },
   {
     "archived": false,
-    "commit": "e592645dd043ee4cc24c4c4b6a32f4e5b810f2ca",
+    "commit": "62ad6354d86770c4bf244b01c25818baf5a0efc6",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/active_inference_power",
     "private": false,
@@ -111,7 +111,7 @@
   },
   {
     "archived": false,
-    "commit": "2172b10c8e3f651cbd6ff116c318dae0a120adb4",
+    "commit": "72eb43c3c369c8abbb8412d464152a8d13824f3f",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Active_Skillference",
     "private": false,
@@ -119,7 +119,7 @@
   },
   {
     "archived": false,
-    "commit": "6fe0d494ac7cd2f06614714cd9a4b5a24b339aa4",
+    "commit": "ae13957f2d3b6cf1e1b6a871c147b18a412b04d9",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/ActiveBlockference",
     "private": false,
@@ -127,7 +127,7 @@
   },
   {
     "archived": false,
-    "commit": "ec2d674b5d71ed52f50ce0676eb65bb982b9fe1d",
+    "commit": "94d03cb642b781b90f88c192c7e1e0cd1b01942d",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/ActiveInferenceCategoryTheory",
     "private": false,
@@ -135,7 +135,7 @@
   },
   {
     "archived": false,
-    "commit": "5d27842c36f4e2fc3bbb3861d5bf54441b773046",
+    "commit": "53b012e52650485a08b69fdd687fe1bcbfaa357e",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/ActiveInferenceImplementations",
     "private": false,
@@ -143,7 +143,7 @@
   },
   {
     "archived": false,
-    "commit": "de896c4af35de30e069d7e048e4ebcde2a125848",
+    "commit": "2105d5456f803f15898b58c7e7dcc4993d4deb57",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/ActiveInferenceJournal",
     "private": false,
@@ -151,7 +151,7 @@
   },
   {
     "archived": false,
-    "commit": "8844b3661754414fc90dfb843e186b7d90bee965",
+    "commit": "d67bd46314964895643ffecea7b97b30ca7fa322",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/AEOS",
     "private": false,
@@ -159,7 +159,7 @@
   },
   {
     "archived": false,
-    "commit": "6b295356fb75580a61cc0425fafef538789eb506",
+    "commit": "cfe2bb18030e4aafb0efe45774d64188a70262b0",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/aii-active-inference-skills",
     "private": false,
@@ -167,7 +167,15 @@
   },
   {
     "archived": false,
-    "commit": "9dd3c4a58ca4043c8e93d93d32fcbee583c9de53",
+    "commit": "8f9a8295a0bbb25440e892bdb564c31666e02c7c",
+    "default_branch": "main",
+    "full_name": "ActiveInferenceInstitute/aii-config",
+    "private": false,
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "commit": "d241e8d8ff268446714a30b0c1509d0c2a7c76ad",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/aii-org",
     "private": false,
@@ -175,7 +183,31 @@
   },
   {
     "archived": false,
-    "commit": "b6597fa9b422b4fef24619b4884c6c3695289d62",
+    "commit": "32bba6de3173cc1e7e42ece9153b9087f4dfa859",
+    "default_branch": "main",
+    "full_name": "ActiveInferenceInstitute/aii-publish",
+    "private": false,
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "commit": "bdf066563a8534359d1662564f8e82a176990148",
+    "default_branch": "main",
+    "full_name": "ActiveInferenceInstitute/aii-software",
+    "private": false,
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "commit": "c54836cafcc22bf98827f1ba71c2838bb5173401",
+    "default_branch": "main",
+    "full_name": "ActiveInferenceInstitute/aii-visualize",
+    "private": false,
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "commit": "31a588da12cfc8632549cb913028dd70e9369813",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/ants",
     "private": false,
@@ -183,7 +215,7 @@
   },
   {
     "archived": false,
-    "commit": "7b290525f6c1cae0ae5a2cf2c6353ec6e88af8c1",
+    "commit": "8cd3ced67dd8fb007c35b456948ecebf3312c4b2",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/ATLAS",
     "private": false,
@@ -191,7 +223,7 @@
   },
   {
     "archived": false,
-    "commit": "6f689f4cd33a3461e8a10b626c42266d52b5b4c7",
+    "commit": "19fa287cd34e9042d657f73d4b7a57c66b4ae79e",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Biofirm",
     "private": false,
@@ -205,7 +237,7 @@
   },
   {
     "archived": false,
-    "commit": "0acc48bc14122ac7ef3199be961efa690d4721de",
+    "commit": "870ad3f361c0917844b19a42bced1c85edb01457",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/CEREBRUM",
     "private": false,
@@ -213,7 +245,7 @@
   },
   {
     "archived": false,
-    "commit": "e7e704c9a78936891eeb34857c4ff60ed1021418",
+    "commit": "bb52cf6ae657436b8d51bfc6eb2aa532db2eb9c0",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/COGANT",
     "private": false,
@@ -221,7 +253,7 @@
   },
   {
     "archived": false,
-    "commit": "a30c6cb86a358d5584d984d70337a290eb7d40e0",
+    "commit": "548be297ed3a1ff3b7c0663e576ae3dec13f2e17",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/cognitive",
     "private": false,
@@ -229,7 +261,7 @@
   },
   {
     "archived": false,
-    "commit": "fa16f798ec16d8c03c70994452f246428627c19c",
+    "commit": "e2737f83c98881793eaa6d1a8849029ee934e803",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/courses",
     "private": false,
@@ -237,7 +269,7 @@
   },
   {
     "archived": false,
-    "commit": "71e94f4588acf1940b8270b0192b739b9f96650e",
+    "commit": "674bbd31d9fb215b1b3fe9c31c5ea3b8e0288348",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/FEP_Evolution",
     "private": false,
@@ -245,7 +277,7 @@
   },
   {
     "archived": false,
-    "commit": "24a586d4d5fcdefa4ba5a94b634abf024a725202",
+    "commit": "ed275920b4dcd40396f5bb286c2582b5e6a7ac7c",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/fep_formal",
     "private": false,
@@ -253,7 +285,7 @@
   },
   {
     "archived": false,
-    "commit": "ec1d5421b8345b46595ad01eaaf5d461e7fa5f93",
+    "commit": "9dd650abcee4414b780829c35147ebab3df45785",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/FieldShifter",
     "private": false,
@@ -261,7 +293,7 @@
   },
   {
     "archived": false,
-    "commit": "cf3c652f95b26102ef6a77067de8b55e4e77ffe2",
+    "commit": "4454a6f07369dde4aaba8ed73551b88588265254",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/fundamentals",
     "private": false,
@@ -269,7 +301,7 @@
   },
   {
     "archived": false,
-    "commit": "3eaf35d7b5b1e78fde92dd844c40e6855349b145",
+    "commit": "a544cd2a1c2984a8ef05269a5f897aebaeb00f60",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Garden-of-Iris",
     "private": false,
@@ -289,7 +321,7 @@
   },
   {
     "archived": false,
-    "commit": "d359d1fe4abeedd78b7d0e3934bdbf6c72a62c8b",
+    "commit": "33904d3e43ce47fe511cce3c0e451122fa2e5a60",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Generalized_Notation_Notation",
     "private": false,
@@ -297,7 +329,7 @@
   },
   {
     "archived": false,
-    "commit": "9b79671178c1438b937f1da022466ceceaee4506",
+    "commit": "0152555fd43bf4faf7fdb9a5b7d29fa5cc767d34",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/GEO_INFER",
     "private": false,
@@ -305,7 +337,7 @@
   },
   {
     "archived": false,
-    "commit": "f8aa7f372328054a85ead23ae86a330e4251f191",
+    "commit": "9a844cead1f283a387551140f11222625e6c6d11",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/gnn-categorical",
     "private": false,
@@ -313,7 +345,7 @@
   },
   {
     "archived": false,
-    "commit": "b23441bad67923ffe88e8929321f59476eff71ab",
+    "commit": "02a92e7573866207b9e53742cc3d3cce94dc18f1",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/gnn-connector",
     "private": false,
@@ -321,7 +353,7 @@
   },
   {
     "archived": false,
-    "commit": "3b26a3f93fe602fbca75062df69f22ed5569d2cc",
+    "commit": "ca0846e8f143405de011098433127b3f37150ef6",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/gnn-execute",
     "private": false,
@@ -329,7 +361,7 @@
   },
   {
     "archived": false,
-    "commit": "07787fd681e856cdb6abaf07339103f81b7ae53c",
+    "commit": "ec82bf748327fe0ca339ce523ad9a3a250958b5d",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/gnn-models",
     "private": false,
@@ -337,7 +369,7 @@
   },
   {
     "archived": false,
-    "commit": "a47a2122231acc94d408333b28c2e6503c7bace2",
+    "commit": "4bad2a25dc4d1594e6152b51e67c3232c98b8ba7",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/gnn-orchestrate",
     "private": false,
@@ -345,7 +377,7 @@
   },
   {
     "archived": false,
-    "commit": "41ac8f1b6983fbe1f797afee4d5c1bf0d4cac2d0",
+    "commit": "71caf494a70ac0327163f10bb5fb91d0d31abd87",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/gnn-router",
     "private": false,
@@ -353,7 +385,7 @@
   },
   {
     "archived": false,
-    "commit": "e751f89d80c50beb675455053b910375d66f1868",
+    "commit": "0078109f950505fe9703608da1ab6ff5d66a4639",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/gnn-viz",
     "private": false,
@@ -361,7 +393,7 @@
   },
   {
     "archived": false,
-    "commit": "28a6ddc44e4ae7dc68fd652274e53bc0cf93ba3b",
+    "commit": "04c159fe50b6b08a3f932b8d864a211f530d8525",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/institute_website",
     "private": false,
@@ -375,7 +407,7 @@
   },
   {
     "archived": false,
-    "commit": "13722f72c6674ea3c50c8ccfaccec7171f77de2d",
+    "commit": "a6bbd1b9b66504be0040593f234f28428756a047",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Journal_Utilities",
     "private": false,
@@ -383,7 +415,7 @@
   },
   {
     "archived": false,
-    "commit": "a1003fe7dd392b210de3ed7aa2ce3a84d9211313",
+    "commit": "01f63df41c1c4abca8751d9b2f04808143c43cb1",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Knowledge-Engineering",
     "private": false,
@@ -391,7 +423,7 @@
   },
   {
     "archived": false,
-    "commit": "4e58fa1c8cc7c673845dc73eae022564cdf463f5",
+    "commit": "0c2fcea0bd09d82a01a5963e1589599114133af3",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/NoOrg",
     "private": false,
@@ -399,7 +431,7 @@
   },
   {
     "archived": false,
-    "commit": "8fe4ca0c85b5347dbb4a7f45ccf696a06e1fe431",
+    "commit": "2155d2b4bebfe4701eda2e7c93f424933e66976c",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/on_policy_distillation",
     "private": false,
@@ -407,7 +439,7 @@
   },
   {
     "archived": false,
-    "commit": "b7b2d3fdbb130598dd3cc106bea59f4de3258239",
+    "commit": "438045879c42442c31771ea30dde1d0525a15acd",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Parr_et_al_2022_ActInf_Textbook",
     "private": false,
@@ -415,7 +447,7 @@
   },
   {
     "archived": false,
-    "commit": "1ad7b66578c3612b42a0a9169f777666a6e57198",
+    "commit": "3f66be9541336708c02ad8eb78c0cadaaea3ffa3",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/policy_entanglement",
     "private": false,
@@ -423,7 +455,7 @@
   },
   {
     "archived": false,
-    "commit": "6fb42b8bb8fb8ef54079c2ae38294d894e50f34a",
+    "commit": "b848be3c22f900e818ddbfd96e2cc0ae5a1c67a0",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/pymcp",
     "private": false,
@@ -445,7 +477,7 @@
   },
   {
     "archived": false,
-    "commit": "2c02bb520bc8f19801626dd0a699d5e0710d717a",
+    "commit": "99e2c34d2ca710daa42764b8941299829f31c52d",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Start",
     "private": false,
@@ -453,7 +485,7 @@
   },
   {
     "archived": false,
-    "commit": "fa108575ff9f3a75f0695867c476ebb03ea443b8",
+    "commit": "08039717dd934a2324d7739ee9ef978b8b83d704",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Step_By_Step_Active_Inference",
     "private": false,
@@ -461,7 +493,7 @@
   },
   {
     "archived": false,
-    "commit": "7dc793d53b3a261bcc0f60e5cf42d8e5c56f081b",
+    "commit": "23c3452287a107c3b2ca2781b029ba84be9488d8",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Symposium",
     "private": false,
@@ -469,7 +501,7 @@
   },
   {
     "archived": false,
-    "commit": "c7769a2aa39c902b84087a1f1eca76fa8ddc2249",
+    "commit": "8376ac299ceaf87429cd7c8dafc8e8690bb342b0",
     "default_branch": "main",
     "full_name": "ActiveInferenceInstitute/Working_Groups",
     "private": false,
