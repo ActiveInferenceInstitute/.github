@@ -7,6 +7,7 @@ the entry point for people who want to understand, run or extend that standard.
 
 | Document | What it covers |
 | --- | --- |
+| [Local GNN review](guides/local-gnn.md) | Distinguish a passing test from a matching execution and published commit status. |
 | [Scientific publishing](guides/scientific-publishing.md) | Check a candidate environment, follow a formalism across papers and verify a rendered figure. |
 | [Dependency inventory](guides/dependency-inventory.md) | Compare Git-pinned dependency records across releases and development branches. |
 | [`standard.md`](reference/standard.md) | What the standard is, the five evaluation kinds, tiers and exclusions, and how a repository adopts it. |
