@@ -55,6 +55,8 @@ def repositories() -> list[Repository]:
                 or not branch
             ):
                 raise AuditError("missing repository or default branch identity")
+            if name.casefold() in active:
+                raise AuditError("repository listing repeated an active repository")
             active[name.casefold()] = Repository(name, branch)
         if len(rows) < 100:
             break
