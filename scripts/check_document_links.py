@@ -11,6 +11,7 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
+from document_receipt import verify_receipt
 from markdown_it import MarkdownIt
 
 GUIDES = re.compile(
@@ -68,6 +69,20 @@ def staged(root: Path, name: str) -> Path | None:
     return path if path.is_relative_to(root) and path.exists() else None
 
 
+def source_digest(repo: Path, commit: str, name: str) -> str | None:
+    entry = git(repo, "--literal-pathspecs", "ls-tree", "--full-tree", "-z", commit, "--", name)
+    if not entry.startswith(b"100"):
+        return None
+    return hashlib.sha256(git(repo, "cat-file", "blob", f"{commit}:{name}")).hexdigest()
+
+
+def artifact_digest(path: Path | None) -> str | None:
+    if path is None or not path.is_file():
+        return None
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def check(
     repo: Path,
     revision: str,
@@ -76,8 +91,11 @@ def check(
     renderer: str | None,
     *,
     public_guides: bool = False,
+    render_receipt: Path | None = None,
     deny_github_repo: tuple[str, ...] = (),
 ) -> dict[str, object]:
+    if render_receipt and not stage:
+        raise ValueError("--render-receipt requires a staged edition")
     if public_guides and stage:
         raise ValueError("Public guide discovery requires a Git tree")
     if not pages and not public_guides:
@@ -142,15 +160,15 @@ def check(
                 item = staged(stage, name)
                 if item is not None and item.is_dir():
                     continue
-                if item is not None and item.is_file():
-                    if name not in digests:
-                        with item.open("rb") as stream:
-                            digests[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+                if name in digests:
+                    continue
+                if digest := artifact_digest(item):
+                    digests[name] = digest
                     continue
             elif not outside and name in tracked:
                 continue
             missing.append({"page": page, "target": target})
-    return {
+    result: dict[str, object] = {
         "mode": "staged" if stage else "tracked",
         "commit": commit,
         "stage": str(stage) if stage else None,
@@ -162,9 +180,24 @@ def check(
         "disallowed": [{"page": p, "occurrences": n} for p, n in violations.items()],
     }
 
+    if render_receipt and stage:
+        result["receipt"] = verify_receipt(
+            render_receipt,
+            commit,
+            digests,
+            lambda name: source_digest(repo, commit, name),
+            lambda name: artifact_digest(staged(stage, name)),
+        )
+    return result
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--render-receipt",
+        type=Path,
+        help="Check an aii-manuscript-render/v1 receipt against Git and the staged edition",
+    )
     parser.add_argument("--repo", type=Path, required=True, help="Git source repository")
     parser.add_argument("--commit", default="HEAD", help="Source revision (default HEAD)")
     parser.add_argument("--stage", type=Path, help="Check the rendered edition in this directory")
@@ -206,9 +239,13 @@ def main() -> int:
             args.stage,
             args.renderer,
             public_guides=args.public_guides,
+            render_receipt=args.render_receipt,
             deny_github_repo=tuple(args.deny_github_repo),
         )
         failed = bool(result["missing"] or result["disallowed"])
+        receipt = result.get("receipt")
+        if isinstance(receipt, dict):
+            failed |= bool(receipt["findings"])
         if paired:
             # Reuse the resolved object ID even if a branch moves during the check.
             tracked = check(
