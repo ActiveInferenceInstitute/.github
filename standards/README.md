@@ -41,22 +41,24 @@ is a configuration error (exit 2), never a silent skip.
 
 | Kind | Semantics | Reported `unavailable` when |
 |---|---|---|
-| `file-exists` | a path or glob is present in the tracked tree; `match: all` requires every declared path, and `non_empty` checks matched file bytes; optional parse checks validate content | tracked discovery is unavailable, or YAML input cannot be read or exceeds the text-size bound |
+| `file-exists` | a path or glob is present in the tracked tree; `match: all` requires every declared path, and `non_empty` checks matched file bytes; optional parse checks validate content | tracked discovery is unavailable, or requested YAML or JSON input cannot be read, decoded as UTF-8 or measured within the text-size bound |
 | `file-contains` | a path is present and its regex / `all_of` / `any_of` / `forbid` rule matches; evidence names `path:line` for `match: any` and for `match: all` | the file exists but cannot be read or decoded |
 | `yaml-path` | a dotted path resolves in a YAML document, with `*` meaning "every child" | the document does not parse |
 | `command` | a **bounded** local command exits 0 | the tool is missing or the command times out |
 | `github-api` | an opt-in REST read, enabled only by `--github` | the flag is absent, or the response is 403 / rate-limited |
 
-An **absent** path is a `fail`, never `unavailable`. The criterion asks whether
-the pattern is present, and a missing file is a definite answer; `unavailable`
-is reserved for the case where no answer can be obtained at all. The
-distinction is load-bearing: a waiver only converts `fail` to `waived`, so an
-absent path reported as `unavailable` could never be waived.
+An **absent** required path is a definite `fail`. A waiver can cover that
+failure. When several inputs are required and one cannot be measured,
+`unavailable` takes priority over every measured failure. This keeps
+file order from deciding whether a waiver can certify the check. The
+evidence identifies the first unavailable input in the ordered file list.
 
-With `parses: yaml`, unreadable or oversized input is `unavailable`, malformed
-YAML is `fail`, and valid YAML null parses successfully. A non-empty `null` or
-`~` document is not an empty file. For `yaml-path`, malformed YAML remains
-`unavailable`, and parsed null cannot satisfy a required dotted path.
+For `parses: yaml` and `parses: json`, an unreadable, oversized or invalid
+UTF-8 document is `unavailable`. A readable syntax error is `fail`. A valid
+null parses successfully. A non-empty YAML `null` or `~` document is not
+an empty file. For `yaml-path`, malformed YAML remains `unavailable`, and
+parsed null cannot satisfy a required dotted path. With `match: any` on
+a text or YAML path query, a single positive witness is sufficient.
 
 A `command` criterion runs the specific gate the criterion names. It never runs
 a repository's whole test suite.

@@ -508,6 +508,80 @@ def test_file_contains_match_all_reports_path_and_line(tmp_path: Path) -> None:
     assert str(tmp_path) not in criterion["evidence"]
 
 
+@pytest.mark.parametrize("unknown_first", [True, False])
+@pytest.mark.parametrize("case", ["text", "yaml-path", "json", "yaml", "empty", "missing"])
+def test_unavailable_across_required_files_cannot_be_waived(
+    tmp_path: Path, case: str, unknown_first: bool
+) -> None:
+    """Order of a definite failure and an unmeasurable input cannot certify the gate."""
+    module = _load_checker()
+    unknown, failed = ("a", "b") if unknown_first else ("b", "a")
+    files = {unknown: "x" * (module.MAX_TEXT_BYTES + 1)}
+    if case != "missing":
+        files[failed] = {"empty": "", "yaml-path": "jobs: {}"}.get(case, "[")
+    repo = _make_repo(tmp_path, files)
+    paths = ["a", "b"]
+    if case == "text":
+        rule = _criterion("BOTH", "file-contains", match="all", paths=paths, regex="required")
+    elif case == "yaml-path":
+        rule = _criterion("BOTH", "yaml-path", files=paths, require=["permissions"])
+    else:
+        rule = _criterion(
+            "BOTH",
+            "file-exists",
+            match="all",
+            paths=paths,
+            non_empty=True,
+            parses="json" if case == "json" else "yaml",
+        )
+    standard = _write_standard(tmp_path, [rule])
+    _write_manifest(
+        repo,
+        {
+            "schema": "aii-readiness/v1",
+            "tier": "core",
+            "waivers": [{"criterion": "BOTH", "reason": "transition period"}],
+        },
+    )
+    result = _run_cli(*_repo_args(repo, standard, "--json", "--check"))
+    assert result.returncode == 3, (result.stdout, result.stderr)
+    report = json.loads(result.stdout)["repos"]["ActiveInferenceInstitute/example"]
+    assert report["criteria"]["BOTH"]["status"] == "unavailable"
+    assert report["criteria"]["BOTH"]["evidence"].startswith(unknown + ":")
+    assert report["summary"]["waived"] == 0
+
+
+@pytest.mark.parametrize("kind", ["json", "yaml", "text"])
+def test_undecodable_bytes_are_not_successful_evidence(tmp_path: Path, kind: str) -> None:
+    repo = _make_repo(tmp_path, {})
+    (repo / "data").write_bytes(b'{"key":"required\xff"}')
+    rule = (
+        _criterion("VALID", "file-contains", path="data", regex="required")
+        if kind == "text"
+        else _criterion("VALID", "file-exists", path="data", parses=kind)
+    )
+    standard = _write_standard(tmp_path, [rule])
+    result = _run_cli(*_repo_args(repo, standard, "--json", "--check"))
+    assert result.returncode == 3, (result.stdout, result.stderr)
+
+
+@pytest.mark.parametrize("kind", ["json", "yaml"])
+def test_readable_malformed_file_still_fails(tmp_path: Path, kind: str) -> None:
+    repo = _make_repo(tmp_path, {"data": "["})
+    rule = _criterion("VALID", "file-exists", path="data", parses=kind)
+    standard = _write_standard(tmp_path, [rule])
+    result = _run_cli(*_repo_args(repo, standard, "--json", "--check"))
+    assert result.returncode == 1, (result.stdout, result.stderr)
+
+
+def test_any_valid_document_still_supplies_evidence(tmp_path: Path) -> None:
+    repo = _make_repo(tmp_path, {"a": "[", "b": "permissions: {}"})
+    rule = _criterion("ANY", "yaml-path", match="any", files=["a", "b"], require=["permissions"])
+    standard = _write_standard(tmp_path, [rule])
+    result = _run_cli(*_repo_args(repo, standard, "--json", "--check"))
+    assert result.returncode == 0, (result.stdout, result.stderr)
+
+
 def test_file_contains_absent_path_is_fail_and_waivable(tmp_path: Path) -> None:
     """An absent path is a definite ``fail``, never ``unavailable``.
 

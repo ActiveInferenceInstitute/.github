@@ -66,6 +66,13 @@ never replace missing Git evidence. A successful empty index stays empty.
 Plain-directory fixtures may use the pruned filesystem walk. Invalid catalogue
 or waiver configuration still returns `2` before repository evaluation.
 
+For a rule that needs every document, consider two workflows. One
+omits the required permissions block and the other cannot be parsed.
+The checker returns `3` and names the unparseable workflow regardless
+of which name sorts first. A waiver for the missing block cannot cover
+the second workflow. After repairing that file, rerun the same check
+to see whether the measured failure still applies.
+
 See the [evaluation contract](../../standards/README.md#the-five-evaluation-kinds)
 for YAML outcomes, indexed licenses, inverse criteria and numeric comparisons.
 
