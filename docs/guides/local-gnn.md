@@ -75,3 +75,43 @@ output directory and launcher verification independently. Repeat the
 checks after a revision changes. An unavailable launcher leaves
 [issue 50](https://github.com/ActiveInferenceInstitute/.github/issues/50)
 open. Keep execution metadata, machine paths and local logs private.
+
+## Review a companion package
+
+The seven companion projects have local command contracts. Preserve their
+original CI findings independently. A reviewer can use a single suite log,
+an execution record and the readiness JSON for the same revision. No
+credential, workflow event or checkout is needed by this reader.
+
+| Package | Command recorded for the suite | Supported runtime for this comparison |
+| --- | --- | --- |
+| gnn-models | `./run.sh check` | Python 3.14 or 3.15 |
+| gnn-execute | `./run.sh` | Linux with Python 3.14 or 3.15 |
+| gnn-router | `./run.sh` | Linux with Python 3.14 or 3.15 |
+| gnn-orchestrate | `./run.sh` | Linux with Python 3.14 or 3.15 |
+| gnn-viz | `./run.sh` | Linux with Python 3.14 or 3.15 |
+| gnn-connector | `./run.sh all` | Python 3.12 through 3.14 |
+| gnn-categorical | `bash scripts/gate.sh` | Python 3.14 |
+
+Supply a JSON receipt with the public `repository` in owner/name form, full
+`revision`, `command` from the table, three-part `python` version, `platform`
+(`linux` or `darwin`), integer `exit`, boolean `complete` and lowercase
+`log_sha256` computed over the exact bytes of the unedited suite transcript.
+Use one run per interpreter. Obtain the expected revision independently.
+
+```sh
+uv run --frozen python scripts/review_companion.py --revision "$EXPECTED_COMMIT" \
+  readiness.json receipt.json suite.log
+```
+
+The command prints the local counts, skips and CI criterion statuses, with
+hosted execution explicitly unobserved. It rejects nonzero exits, partial runs,
+stale digests or revisions, unrelated commands, missing summaries, all-skipped
+suites and counts below the reviewed minimum. Exit 2 means no usable report.
+
+This comparison trusts the operator's statement of command, environment and
+completion. Verify those against the original runner before using the report.
+A digest alone cannot authenticate execution. Read each project's guide for
+additional native probes, figures, live Lean checks or integration evidence.
+This tool never publishes a status, grants a waiver or promotes an observation
+to scientific verification.
