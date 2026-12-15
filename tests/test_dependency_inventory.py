@@ -267,3 +267,95 @@ def test_unresolved_lines_are_locatable_but_never_export_values(tmp_path: Path) 
     f = read(tmp_path, rev, 3)["files"][0]
     assert f["records"] == []
     assert f["unsupported_lines"] == [4, 5]
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "requirements-ci.txt",
+        ".github/build-requirements.txt",
+        "examples/requirements_advanced.txt",
+        "nested/pymdp-linux-cp314-x86_64.requirements.txt",
+        "requirements/docs.txt",
+    ],
+)
+def test_named_profiles_are_measured_at_the_commit(tmp_path: Path, filename: str) -> None:
+    rev = commit(
+        tmp_path,
+        {
+            filename: "abc==1.0\n",
+            "myrequirements.txt": "unrelated",
+            "requirements.txt.old": "unrelated",
+            "tools/requirements-notes.md": "unrelated",
+        },
+    )
+    (tmp_path / filename).write_text("uncommitted")
+    (profile,) = read(tmp_path, rev)["files"]
+    assert profile["file"] == filename
+    assert profile["records"][0]["version"] == "1.0"
+
+
+def test_named_profiles_with_missing_pins_do_not_hide_sibling_records(tmp_path: Path) -> None:
+    rev = commit(
+        tmp_path,
+        {
+            "requirements-ci.txt": "one==1.0\n",
+            "requirements-dev.txt": "one==1.0\n-r private-key\n",
+        },
+    )
+    first, second = read(tmp_path, rev, 3)["files"]
+    assert first["status"] == "parsed" and len(first["records"]) == 1
+    assert second["records"] == [] and second["unsupported_lines"] == [2]
+
+
+def test_wheel_hashes_bind_each_record_across_wrapped_lines(tmp_path: Path) -> None:
+    first, second = "ab" * 32, "cd" * 32
+    text = (
+        "# build\n"
+        f"one==1.0+cpu \\\n    --hash=sha256:{first} \\\n    --hash=sha256:{second}\n"
+        f"two==2.0 --hash=sha256:{second}  # artifact\n"
+    )
+    name = "build-requirements.txt"
+    rev = commit(tmp_path, {name: text})
+    one, two = read(tmp_path, rev)["files"][0]["records"]
+    assert one["version"] == "1.0+cpu" and one["artifact_sha256"] == [first, second]
+    assert two["artifact_sha256"] == [second]
+    rev = commit(tmp_path, {name: text.replace(first, "aa" * 32)})
+    changed, unchanged = read(tmp_path, rev)["files"][0]["records"]
+    assert changed["record_sha256"] != one["record_sha256"]
+    assert unchanged == two
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        " # ambiguous \\\n    --hash=sha256:" + "a" * 64,
+        " --hash=sha256:abcd",
+        " --hash=md5:" + "a" * 64,
+        " --hash=sha256:" + "a" * 65,
+        " --hash=sha256:" + "z" * 64,
+        " --hash=sha256:" + "a" * 64 + " --extra-index-url https://private-key",
+        " --hash=sha256:" + "a" * 64 + "\ntwo==3",
+        " \\",
+        " \\\n",
+        " \\\n# omit",
+        " \\\n    --hash=sha256:" + "a" * 64 + " \\",
+        " \\\ntwo==2",
+        " --index-url https://private-key",
+        " ; python_version < '3.13'",
+        ".*",
+    ],
+)
+def test_incomplete_profile_rejects_dangling_continuations_and_options(
+    tmp_path: Path, suffix: str
+) -> None:
+    rev = commit(tmp_path, {"requirements.txt": "one==1.0" + suffix})
+    (profile,) = read(tmp_path, rev, 3)["files"]
+    assert profile["status"] == "invalid-or-unsupported"
+    assert profile["records"] == [] and profile["unsupported_lines"]
+
+
+def test_profile_symlink_stays_unresolved(tmp_path: Path) -> None:
+    (tmp_path / "requirements-dev.txt").symlink_to("data")
+    rev = commit(tmp_path, {"data": "one==1.0"})
+    assert read(tmp_path, rev, 3)["files"][0]["status"] == "non-regular"
