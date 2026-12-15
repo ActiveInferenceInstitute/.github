@@ -11,6 +11,7 @@ pinned in `uv.lock`; see [`../docs/reference/checker.md`](../docs/reference/chec
 | [`check_document_links.py`](check_document_links.py) | Checks tracked and staged pages separately. Pair discovered guides with an edition using `--paired-public-guides` and add pages with `--paired-guide`. Records digests for both scopes. See the [two checks](../docs/guides/testing.md#links-in-authoring-pages-and-rendered-manuscripts). |
 | [`document_receipt.py`](document_receipt.py) | Compares a [native manuscript receipt](../docs/guides/testing.md#check-the-edition-against-its-build-receipt) with the selected Git inputs and staged artifacts when `--render-receipt` is supplied. |
 | `check_readiness.py` | Evaluates the criterion catalogue against one repository (`--repo`) or a fleet (`--all`), as a report or a blocking gate. |
+| [`compare_readiness.py`](compare_readiness.py) | [Compare two full observations](../docs/reference/ledger.md#compare-two-observations), keeping revision, measurement and policy changes separate. |
 | [`reconcile_public_ledger.py`](reconcile_public_ledger.py) | Checks public membership and, with `--check-revisions`, the selected default branches and commits. |
 | [`build_archive_guide.py`](build_archive_guide.py) | Build or [check the archived reading routes](../docs/reference/ledger.md#review-archived-reading-routes) against the public inventory and dated observations. |
 | `build_public_ledger.py` | Builds `../standards/public-ledger.json` from a fleet report and the scope table, refusing any private repository name. |
