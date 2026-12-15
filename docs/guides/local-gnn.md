@@ -94,8 +94,12 @@ uv run --frozen python scripts/review_local_gnn.py "$@" \
 
 The comparison checks a successful test execution on an unchanged source,
 the repository and head, and the recorded process cleanup fields. The
-status must match the same head, the exact local context and the published
-16-character digest prefix of the exit record. The local report retains
+status must match the exact repository, head, local context and published
+16-character digest prefix of the exit record. A fork may contain the same
+commit as its upstream. Keep the full combined response, including
+`repository.full_name`. A missing repository identity makes the input
+invalid. A different owner or repository is a mismatch even at the same
+commit. The local report retains
 the full input hashes. A prefix is only a consistency check. These fields
 cannot prove who ran the command, bind the supplied log to the receipt,
 or establish that the snapshot is current. Inspect the original intent,
