@@ -212,3 +212,48 @@ investigate before publishing a new snapshot. After reviewing the JSON,
 run the builder without `--check` to inspect its Markdown output. Review
 the record and the corresponding guide together. Leave archived files and
 earlier ledger measurements intact.
+
+## Compare two observations
+
+A repository can move through several commits without changing any criterion.
+A linter upgrade can change the outcome on the same commit. To distinguish the
+two, use one directory per observation, each containing these three files.
+
+| File | Input |
+| --- | --- |
+| `ledger.json` | A full public ledger, including private counts only |
+| `inventory.json` | The trusted public inventory captured for that observation, including active default branches and full commits |
+| `context.json` | Measured inputs to the checker, as shown below |
+
+For a historical capture, use `{}` when the original run context is unknown.
+Omitted fields become null. Record the checker checkout commit in `checker`
+and the SHA-256 of the rules file in `rules` when known. The optional
+`waiver_date` is the date used for evaluation. Version fields accept numeric
+components separated by dots. Here is a partial capture.
+
+```json
+{"waiver_date":"2026-12-15","python":"3.15.2","shellcheck":"0.11.0","actionlint":"1.7.12","uv":"0.13.12"}
+```
+
+Run the comparison in the reviewed checkout.
+
+```bash
+uv run --frozen python scripts/compare_readiness.py earlier later > comparison.json
+```
+
+Read `context_changes` and `unknown_context` before attributing any difference
+to code. Use the two digests for inventory membership and branch revisions to
+identify the inputs. The report separates revisions, tiers, criterion outcomes
+and blocking flags. An unavailable observation remains visible. A change from
+waived to failed can reflect the evaluation date. Confirm expiry against the
+reviewed manifest. The command cannot infer the cause of a change.
+
+Both inputs must reconcile exactly against their respective public inventories.
+Supply trusted inventories from GitHub. Only the later inventory provides names
+for output. Departures are counts. Paths, diagnostic text and waiver reasons
+stay in the source records. Private counts remain aggregate. Exit 2 indicates
+a malformed or ambiguous input or a criterion set incompatible with the
+reviewed catalogue. Use the existing membership comparison when two different
+catalogues cannot be aligned. Exit 0 means the comparison completed, including
+when a blocking check failed. Use the readiness gate to assess the current
+revision and the project's own checks for scientific and release decisions.
