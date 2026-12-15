@@ -17,7 +17,7 @@ pinned in `uv.lock`; see [`../docs/reference/checker.md`](../docs/reference/chec
 | [`build_archive_guide.py`](build_archive_guide.py) | Build or [check the archived reading routes](../docs/reference/ledger.md#review-archived-reading-routes) against the public inventory and dated observations. |
 | `build_public_ledger.py` | Builds `../standards/public-ledger.json` from a fleet report and the scope table, refusing any private repository name. |
 | `check_ledger_boundary.py` | The `boundary` command: scans a ledger against the scope table and fails on any private name or URL, quoted or not. |
-| `audit_required_contexts.py` | Compares required default-branch checks with workflow and adoption contracts. |
+| [`audit_required_contexts.py`](audit_required_contexts.py) | Compares [required check names](../docs/guides/workflows.md#verify-the-source-of-a-required-check-name) with workflow definitions at a verified default commit. |
 
 ## Common invocations
 
