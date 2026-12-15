@@ -153,9 +153,8 @@ This mode selects tracked Markdown files directly in the root and in `docs/`.
 It adds README, AGENTS, CONTRIBUTING, AUTHORING and INDEX files in `.aii/`,
 `manuscript/` and each immediate child of `docs/`. Matching ignores case and
 accepts `.md` and `.markdown`. Numbered manuscript chapters use the separate
-staged check below. Review the returned paths for project-specific exceptions
-and supply any additional pages explicitly in a separate invocation. An empty
-selection is an input error. The guide selector cannot be mixed with a stage.
+staged check below. An empty selection is an input error. Use
+`--paired-public-guides` when checking a staged edition in the same run.
 
 For a known inaccessible GitHub project, add `--deny-github-repo OWNER/REPO`
 once per excluded project. Keep the policy inputs outside public reports.
@@ -185,6 +184,34 @@ findings, and 2 indicates invalid input or an unreadable page. Review the count 
 claiming coverage. The checker reads CommonMark links, images, tables and HTML `href` and
 `src` attributes. It checks local path existence only. Use dedicated checks for fragment
 IDs, absolute or site-root URLs, custom HTML bases, dynamically generated links and PDFs.
+
+### Include nested authoring and validation guides
+
+The default selection can miss a validation ledger below `docs/validation`
+or a generated guide below `.aii/docs`. Use `--guide-root` once for each
+directory whose Markdown files readers open directly on GitHub. For example,
+this repository publishes nested guides, a reference manual and sidecar
+instructions. Run this command from the standards checkout.
+
+```bash
+uv run --frozen python scripts/check_document_links.py --repo . --commit HEAD \
+  --public-guides --guide-root docs/guides --guide-root docs/reference \
+  --guide-root .aii/docs
+```
+
+Each directory adds all regular tracked `.md` and `.markdown` files below
+it at the selected commit. Overlapping selections check each page once.
+Supply the exact directory name relative to the Git root. Globs have no
+special meaning. Each directory must contribute at least one Markdown
+file, even if the default selection found other guides. A misspelled path,
+an empty directory or an untracked build directory returns exit 2.
+
+Review the returned page paths and hashes against the project's publication
+layout. Keep directories of staged manuscript chapters out of the public
+selection. Use the same `--guide-root` options with `--paired-public-guides`
+to check a separate edition. A generated figure in that edition can satisfy
+the chapter link while a public guide linking to the same build path still
+fails. Compare each revision under the same directory and destination policy.
 
 ### Verify a guide and a rendered chapter together
 

@@ -437,3 +437,84 @@ def test_receipt_refuses_ambiguous_or_unsafe_records(repo: Path, tmp_path: Path)
     assert invoke(repo, 1, *args, "index.html")["receipt"]["findings"] == [
         {"kind": "artifact", "path": "paper.pdf"}
     ]
+
+
+def test_named_guide_trees_cover_new_pages_without_scanning_staged_chapters(
+    repo: Path, tmp_path: Path
+) -> None:
+    folder = repo / "docs/validation"
+    (folder / "evidence").mkdir(parents=True)
+    (folder / "README.md").write_text("[nested](evidence/results.MARKDOWN)")
+    (folder / "evidence/results.MARKDOWN").write_text(
+        "[render](../../../output/table.csv) [source](https://github.com/example/hidden)"
+    )
+    (repo / "docs/validation-old").mkdir()
+    (repo / "docs/validation-old/old.md").write_text("[moved](old)")
+    (repo / "docs/manuscript").mkdir()
+    (repo / "docs/manuscript/02.md").write_text("[staged](images/chart.svg)")
+    (repo / "docs/guide.md").write_text("Valid")
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "add")
+    (folder / "evidence/results.MARKDOWN").unlink()
+    (folder / "draft.md").write_text("untracked")
+    args = ("--deny-github-repo", "example/hidden")
+    invoke(repo, 0, "--public-guides", *args)
+    roots = ("--guide-root", "docs/validation", "--guide-root", "docs/validation/evidence")
+    report = invoke(repo, 1, "--public-guides", *roots, *args)
+    page = "docs/validation/evidence/results.MARKDOWN"
+    assert report["pages"] == [
+        "docs/guide.md",
+        "docs/model (A).md",
+        "docs/validation/README.md",
+        page,
+    ]
+    assert report["checked"] == 2
+    assert report["missing"] == [{"page": page, "target": "../../../output/table.csv"}]
+    assert report["disallowed"] == [{"page": page, "occurrences": 1}]
+    assert "example/hidden" not in json.dumps(report)
+    stage = tmp_path / "edition"
+    stage.mkdir()
+    (stage / "page.html").write_text('<img src="chart.svg">')
+    pair = invoke(
+        repo,
+        1,
+        "--paired-public-guides",
+        *roots,
+        *args,
+        "--stage",
+        str(stage),
+        "--renderer",
+        "make",
+        "page.html",
+    )
+    assert pair["tracked"] == report
+    assert pair["staged"]["missing"] == [{"page": "page.html", "target": "chart.svg"}]
+    invoke(repo, 2, "--public-guides", *roots, "--commit", "HEAD^")
+    invoke(repo, 2, "--guide-root", "docs/validation", "docs/guide.md")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "",
+        ".",
+        "..",
+        "../docs",
+        "/docs",
+        "./docs",
+        "docs/",
+        "docs//validation",
+        "docs/guide.md",
+        "output",
+        "docs/*",
+        "docs/absent",
+        "docs/only-assets",
+    ],
+)
+def test_guide_roots_require_a_nonempty_tracked_markdown_directory(repo: Path, name: str) -> None:
+    (repo / "docs/only-assets").mkdir()
+    (repo / "docs/only-assets/icon.svg").write_text("icon")
+    (repo / "docs/only-assets/link.md").symlink_to("../guide.md")
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "add")
+    invoke(repo, 2, "--public-guides", "--guide-root", "docs", "--guide-root", name)
