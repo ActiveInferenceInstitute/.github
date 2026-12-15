@@ -71,6 +71,11 @@ def test_fetch_rulesets_reads_effective_branch_rules(monkeypatch: pytest.MonkeyP
     assert audit.required_contexts_from_ruleset(rulesets[0]) == ["tests"]
 
 
+def test_requirement_spelling_is_not_normalized() -> None:
+    required = _ruleset(" Tests ", "tests", "tests")
+    assert audit.required_contexts_from_ruleset(required) == [" Tests ", "tests"]
+
+
 def _workflow(text: str) -> object:
     return audit.derive_workflow(WORKFLOW, text)
 
@@ -613,6 +618,50 @@ def test_default_branch_read_ignores_a_stale_working_tree(tmp_path: Path) -> Non
     assert "renamed:" not in contents[".github/workflows/ci.yml"]
 
 
+@pytest.mark.parametrize("fetch", [False, True])
+def test_vanished_remote_branch_cannot_certify_stale_tracking_ref(
+    tmp_path: Path, fetch: bool
+) -> None:
+    origin, work = _init_repo(tmp_path)
+    _git(origin, "branch", "-m", "main", "renamed")
+    assert _git(work, "ls-remote", "origin", "refs/heads/main") == ""
+    contents, sha, error = audit.read_default_workflows(work, "main", fetch=fetch)
+    assert error is not None and "refs/heads/main" in error
+    assert not contents
+    assert sha == _git(work, "rev-parse", "refs/remotes/origin/main").strip()
+
+
+def test_different_remote_ref_with_matching_suffix_cannot_supply_default(tmp_path: Path) -> None:
+    origin, work = _init_repo(tmp_path)
+    _git(origin, "branch", "-m", "main", "nested/refs/heads/main")
+    assert "nested" in _git(work, "ls-remote", "origin", "refs/heads/main")
+    contents, _sha, error = audit.read_default_workflows(work, "main", fetch=False)
+    assert error is not None and "refs/heads/main" in error
+    assert not contents
+
+
+def test_workflow_contents_stay_bound_to_the_verified_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _origin, work = _init_repo(tmp_path)
+    verified = _git(work, "rev-parse", "HEAD").strip()
+    (work / WORKFLOW).write_text("jobs: {other: {steps: []}}")
+    _git(work, "commit", "-am", "local alternate")
+    run = audit.git_text
+
+    def advance_after_read(path: Path, *args: str, timeout: int = 30) -> object:
+        response = run(path, *args, timeout=timeout)
+        if args[0] == "ls-remote":
+            _git(work, "update-ref", "refs/remotes/origin/main", "HEAD")
+        return response
+
+    monkeypatch.setattr(audit, "git_text", advance_after_read)
+    contents, sha, error = audit.read_default_workflows(work, "main", fetch=False)
+    assert error is None and sha == verified
+    assert _git(work, "rev-parse", "refs/remotes/origin/main").strip() != verified
+    assert "tests:" in contents[WORKFLOW]
+
+
 def test_stale_origin_ref_is_unavailable_until_fetched(tmp_path: Path) -> None:
     origin, work = _init_repo(tmp_path)
     second = tmp_path / "second"
@@ -646,6 +695,71 @@ def _fake_scope(tmp_path: Path, rows: list[tuple[str, str]]) -> Path:
         lines.append(f"{repo}\tPUBLIC\t{rel}")
     scope.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return scope
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        {},
+        {"type": 1},
+        {"type": " "},
+        {"type": "required_status_checks", "ruleset_id": 9},
+        {
+            "type": "required_status_checks",
+            "ruleset_id": True,
+            "parameters": {"required_status_checks": [{"context": "tests"}]},
+        },
+        *[
+            {
+                "type": "required_status_checks",
+                "ruleset_id": 9,
+                "parameters": {"required_status_checks": checks},
+            }
+            for checks in [
+                None,
+                {},
+                [],
+                [None],
+                [{}],
+                [{"context": 5}],
+                [{"context": " "}],
+                [{"context": "tests"}, {}],
+            ]
+        ],
+    ],
+)
+def test_incomplete_rules_never_establish_an_empty_or_partial_requirement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rule: dict
+) -> None:
+    scope = _fake_scope(tmp_path, [("Example", "Example")])
+
+    def response(path: str, timeout: int = 0) -> object:
+        return [rule] if "/rules/branches/" in path else {"default_branch": "main"}
+
+    monkeypatch.setattr(audit, "gh_json", response)
+    report = audit.build_report(
+        scope, tmp_path, capture_path=None, expect_repos=0, expect_distinct=0, fetch=False
+    )
+    assert audit.report_exit_code(report) == 3
+    assert report["contract"]["repos_without_required_context"] == []
+    assert report["contract"]["unmeasured_repos"] == ["Example"]
+    assert [f["code"] for f in report["findings"]] == ["rulesets_unavailable"]
+
+
+def test_empty_effective_rules_are_measured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scope = _fake_scope(tmp_path, [("Example", "Example")])
+
+    def response(path: str, timeout: int = 0) -> object:
+        return [] if "/rules/branches/" in path else {"default_branch": "main"}
+
+    monkeypatch.setattr(audit, "gh_json", response)
+    report = audit.build_report(
+        scope, tmp_path, capture_path=None, expect_repos=0, expect_distinct=0, fetch=False
+    )
+    assert audit.report_exit_code(report) == 0
+    assert report["contract"]["repos_without_required_context"] == ["Example"]
 
 
 def test_report_is_deterministic_and_passes(
