@@ -7,7 +7,7 @@ pinned in `uv.lock`; see [`../docs/reference/checker.md`](../docs/reference/chec
 | Script | What it does |
 | --- | --- |
 | [`review_companion.py`](review_companion.py) | [Compare a recorded companion suite](../docs/guides/local-gnn.md#review-a-companion-package) with the same revision’s CI findings. |
-| [`review_local_gnn.py`](review_local_gnn.py) | Compare scoped test logs, execution fields and a captured PR status. See [local GNN review](../docs/guides/local-gnn.md). |
+| [`review_local_gnn.py`](review_local_gnn.py) | Compare scoped test logs, [optional JUnit evidence](../docs/guides/local-gnn.md#compare-the-collected-tests-with-a-pytest-report), execution fields and a captured PR status. See [local GNN review](../docs/guides/local-gnn.md). |
 | [`dependency_inventory.py`](dependency_inventory.py) | Read committed package records and [named Python profiles](../docs/guides/dependency-inventory.md#check-named-python-build-and-runtime-profiles) without installing them. See the [comparison guide](../docs/guides/dependency-inventory.md). |
 | [`check_document_links.py`](check_document_links.py) | Checks tracked and staged pages separately. Extend tracked discovery with [nested guides](../docs/guides/testing.md#include-nested-authoring-and-validation-guides) using `--guide-root`. Pair them with an edition using `--paired-public-guides`. Records digests for both scopes. See the [two checks](../docs/guides/testing.md#links-in-authoring-pages-and-rendered-manuscripts). |
 | [`document_receipt.py`](document_receipt.py) | Compares a [native manuscript receipt](../docs/guides/testing.md#check-the-edition-against-its-build-receipt) with the selected Git inputs and staged artifacts when `--render-receipt` is supplied. |

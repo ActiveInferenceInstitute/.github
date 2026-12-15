@@ -42,6 +42,34 @@ validator and pytest files from a governed Skillference execution, join
 copies in that order with a newline. Keep both originals and check all
 model-specific findings.
 
+## Compare the collected tests with a pytest report
+
+Where the same run emits JUnit XML, set `junit` to that report. For Rabbit
+use the original `gnn-pytest.xml` from the gate output. The documented
+Skillference launcher produces a text log. Keep that command intact and
+omit this option when its matching XML is unavailable. A separate developer
+run can supply its own log and XML for an independent comparison.
+
+```sh
+set -- "$@" --junit "$junit"
+code=0
+uv run --frozen python scripts/review_local_gnn.py "$@" || code=$?
+test "$code" = 3
+```
+
+The optional check accepts the single-suite pytest format used by these
+projects. It requires the same positive count in the log, suite counters
+and direct test cases. The cases must be distinct, carry the expected
+module name and have no child elements. A skipped or failed case
+contradicts a zero-skip summary even if the counters are zero. A different
+suite shape or custom XML fields may need independent review.
+
+The report includes `junit_sha256` when XML was supplied. Test names,
+hostnames and machine paths stay out of the comparison. Inspect the original
+test identities and custody independently. Matching counts alone cannot
+bind the report to a particular execution or prove that the selection covers
+every required behavior.
+
 ## Reconcile a published result
 
 Only a mapped maintainer with the repository's governed launcher can
@@ -60,7 +88,7 @@ uv run --frozen python scripts/review_local_gnn.py "$@" \
 | Exit | Meaning |
 | --- | --- |
 | 0 | The supplied fields agree. Check the execution record with its issuer and inspect the full results. |
-| 1 | A log, execution field or published result conflicts with the selected evidence. |
+| 1 | A log, test report, execution field or published result conflicts with the selected evidence. |
 | 2 | The input is unreadable or malformed. Use the original files and check their formats. |
 | 3 | A required input or the exact local status is absent. An optional hosted job cannot fill the gap. |
 
