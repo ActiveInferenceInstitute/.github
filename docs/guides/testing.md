@@ -275,6 +275,42 @@ Use the repository's own public documentation for context. Preserve
 machine-readable declarations and historical receipts. Verify replacement
 URLs without signing in before reporting public availability.
 
+### Discover pages in a rendered edition
+
+An index can link to an existing chapter whose figure is missing. Checking
+only the index verifies the chapter path. To inspect links inside the
+chapter and any new appendices, add `--stage-root .` after rendering into
+a fresh directory. This also covers pages omitted from site navigation.
+
+Set `project` to the source repository, `revision` to the exact source commit,
+`edition` to the directory the native build produced and `renderer` to the
+command you ran. From the standards checkout, run the following.
+
+```bash
+uv run --frozen python scripts/check_document_links.py \
+  --repo "$project" --commit "$revision" --paired-public-guides \
+  --stage "$edition" --renderer "$renderer" --stage-root .
+```
+
+For a subset, replace `--stage-root .` with one or more literal directories,
+such as `--stage-root chapters --stage-root appendices`. Add `index.html` as a
+positional argument to include a separate entry page. Each directory must
+contain at least one regular `.html`, `.htm`, `.md` or `.markdown` file at
+any depth. Extensions ignore case. The checker resolves each page's links
+within the edition, including links to assets outside the selected subtrees.
+
+Compare `staged.stage_roots` and `staged.pages` with the expected layout.
+Overlapping selections count each page once. The destination policy applies
+to every discovered page. With `--render-receipt`, a new page missing from
+the receipt produces an `unlisted` finding. Without a receipt the checker
+cannot detect a chapter that the renderer omitted entirely unless a checked
+link refers to it. Retain the native route or publication manifest.
+
+Match the exact directory names and case in the edition. Discovery refuses a stage
+that contains the source repository, empty selections, unreadable directories,
+symlinks and special files in selected subtrees. Use the native checker
+for sites that rely on these features, site-root URLs or custom routing.
+
 ### Check the edition against its build receipt
 
 Two editions can have identical HTML links and different PDFs. For the

@@ -15,7 +15,7 @@ the entry point for people who want to understand, run or extend that standard.
 | [`ledger.md`](reference/ledger.md) | The public-only ledger: build, boundary rules and the machine-checked public/private split. |
 | [Archived repositories](reference/archives.md) | Open a public reader guide at a frozen revision and locate the source behind a historical reference. |
 | [`workflows.md`](guides/workflows.md) | The reusable `workflow_call` workflows and the shared composite action. |
-| [`testing.md`](guides/testing.md) | Offline tests, lint, type checking, [nested validation guides](guides/testing.md#include-nested-authoring-and-validation-guides) and [paired checks of generated guides and rendered editions](guides/testing.md#include-generated-guides-alongside-an-edition) with optional [receipt verification](guides/testing.md#check-the-edition-against-its-build-receipt). |
+| [`testing.md`](guides/testing.md) | Offline tests, lint, type checking, [nested validation guides](guides/testing.md#include-nested-authoring-and-validation-guides), [paired guide checks](guides/testing.md#include-generated-guides-alongside-an-edition), [rendered page discovery](guides/testing.md#discover-pages-in-a-rendered-edition) and [receipt verification](guides/testing.md#check-the-edition-against-its-build-receipt). |
 
 The human contract for the standard itself lives next to the data it describes:
 [`../standards/README.md`](../standards/README.md). The criterion catalogue is
