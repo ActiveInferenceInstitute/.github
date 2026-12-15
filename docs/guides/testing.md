@@ -74,6 +74,19 @@ original observations privately. Branch names can point to different commits. Us
 and the project's release checks to investigate changes. An empty response cannot
 establish which code shipped, why a finding disappeared or whether a fix was effective.
 
+## Reusable workflow inputs
+
+[Revision tests](../../tests/test_workflow_revision.py) run the actual Bash input
+checks from the GNN conformance and readiness workflows. Each input must
+contain exactly one lowercase 40-hex commit identifier. A trailing newline,
+an additional line or a branch name must fail. The tests run just the
+input checks and require neither a checkout action nor a hosted runner.
+A valid spelling alone does not establish that the commit exists.
+
+```sh
+uv run --frozen pytest -q tests/test_workflow_revision.py
+```
+
 ## Lint
 
 ```bash

@@ -68,8 +68,9 @@ jobs:
           STANDARD_REF: ${{ inputs.standard-ref }}
         run: |
           set -euo pipefail
-          if ! printf '%s' "$STANDARD_REF" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "::error::standard-ref must be a 40-hex commit SHA, got '$STANDARD_REF'"
+          export LC_ALL=C
+          if [[ ! "$STANDARD_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::standard-ref must be a 40-hex commit SHA"
             exit 1
           fi
 
