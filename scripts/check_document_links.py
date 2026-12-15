@@ -91,6 +91,7 @@ def check(
     renderer: str | None,
     *,
     public_guides: bool = False,
+    guide_roots: tuple[str, ...] = (),
     render_receipt: Path | None = None,
     deny_github_repo: tuple[str, ...] = (),
 ) -> dict[str, object]:
@@ -98,6 +99,18 @@ def check(
         raise ValueError("--render-receipt requires a staged edition")
     if public_guides and stage:
         raise ValueError("Public guide discovery requires a Git tree")
+    if guide_roots and not public_guides:
+        raise ValueError("Guide roots require public guide discovery")
+    for name in guide_roots:
+        root = PurePosixPath(name)
+        if (
+            not root.parts
+            or root.is_absolute()
+            or ".." in root.parts
+            or root.as_posix() != name
+            or "\\" in name
+        ):
+            raise ValueError("Expected a canonical directory relative to the repository")
     if not pages and not public_guides:
         raise ValueError("Supply at least one page or --public-guides")
     if any(not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", s) for s in deny_github_repo):
@@ -119,15 +132,25 @@ def check(
             raise ValueError("Expected a staging directory")
     else:
         tree = git(repo, "ls-tree", "--full-tree", "-rtz", commit)
-        discovered = []
+        discovered: set[str] = set()
+        matched: set[str] = set()
         for entry in tree.split(b"\0"):
             if not entry:
                 continue
             metadata, _, raw_path = entry.partition(b"\t")
             path = raw_path.decode()
             tracked.add(path)
-            if public_guides and metadata.startswith(b"100") and GUIDES.fullmatch(path):
-                discovered.append(path)
+            if not (public_guides and metadata.startswith(b"100")):
+                continue
+            if GUIDES.fullmatch(path):
+                discovered.add(path)
+            if guide_roots and path.casefold().endswith((".md", ".markdown")):
+                for name in guide_roots:
+                    if path.startswith(name + "/"):
+                        discovered.add(path)
+                        matched.add(name)
+        if unmatched := sorted(set(guide_roots) - matched):
+            raise ValueError(f"No tracked Markdown pages below {unmatched}")
         if public_guides and not discovered:
             raise ValueError("No tracked public guides at this revision")
         pages.extend(discovered)
@@ -206,6 +229,13 @@ def main() -> int:
         "--public-guides", action="store_true", help="Discover tracked public guides"
     )
     parser.add_argument(
+        "--guide-root",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="Extend public guide discovery with tracked Markdown below DIR. Repeat for more.",
+    )
+    parser.add_argument(
         "--deny-github-repo",
         action="append",
         default=[],
@@ -228,6 +258,8 @@ def main() -> int:
     args = parser.parse_args()
     try:
         paired = args.paired_public_guides or bool(args.paired_guide)
+        if args.guide_root and not (args.public_guides or args.paired_public_guides):
+            raise ValueError("--guide-root needs --public-guides or --paired-public-guides")
         if args.public_guides and (args.stage or args.pages):
             raise ValueError("--public-guides selects tracked pages only, without page arguments")
         if paired and (not args.stage or args.stage.resolve() == args.repo.resolve()):
@@ -239,6 +271,7 @@ def main() -> int:
             args.stage,
             args.renderer,
             public_guides=args.public_guides,
+            guide_roots=tuple(args.guide_root) if args.public_guides else (),
             render_receipt=args.render_receipt,
             deny_github_repo=tuple(args.deny_github_repo),
         )
@@ -255,6 +288,7 @@ def main() -> int:
                 None,
                 None,
                 public_guides=args.paired_public_guides,
+                guide_roots=tuple(args.guide_root),
                 deny_github_repo=tuple(args.deny_github_repo),
             )
             failed |= bool(tracked["missing"] or tracked["disallowed"])
