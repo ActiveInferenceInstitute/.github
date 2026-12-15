@@ -36,6 +36,7 @@ def records(tmp_path: Path) -> Path:
     path.write_text(json.dumps(execution))
     prefix = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
     result = {
+        "repository": {"full_name": REPO},
         "sha": HEAD,
         "statuses": [
             {
@@ -111,6 +112,31 @@ def test_inconsistent_execution(records, field, value):
     target[key] = value
     file.write_text(json.dumps(data))
     assert "execution" in run(records, 1)["mismatches"]
+
+
+def test_status_from_another_repository_conflicts_even_at_same_commit(records):
+    path = records / "status.json"
+    status = json.loads(path.read_text())
+    status["repository"]["full_name"] = "fork/active_fractal_rabbit"
+    path.write_text(json.dumps(status))
+    assert run(records, 1)["mismatches"] == ["status"]
+
+
+@pytest.mark.parametrize("scope", [None, {}, {"full_name": 123}, {"full_name": ""}])
+def test_malformed_status_repository_is_invalid(records, scope):
+    path = records / "status.json"
+    status = json.loads(path.read_text())
+    status["repository"] = scope
+    path.write_text(json.dumps(status))
+    assert run(records, 2) == {"review": "invalid"}
+
+
+def test_status_without_repository_is_invalid(records):
+    path = records / "status.json"
+    status = json.loads(path.read_text())
+    del status["repository"]
+    path.write_text(json.dumps(status))
+    assert run(records, 2) == {"review": "invalid"}
 
 
 @pytest.mark.parametrize("change", ["head", "twice", "state", "description", "hosted", "missing"])

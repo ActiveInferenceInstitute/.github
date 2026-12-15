@@ -166,11 +166,12 @@ def review(args: argparse.Namespace) -> dict[str, Any]:
         raw = read(args.status)
         status_digest = hashlib.sha256(raw).hexdigest()
         snapshot = record(raw)
+        scope = snapshot["repository"]["full_name"]
         statuses = snapshot["statuses"]
-        if not isinstance(statuses, list):
+        if not isinstance(scope, str) or not scope or not isinstance(statuses, list):
             raise ValueError
         local = [row for row in statuses if row["context"] == CONTEXT]
-        if snapshot["sha"] != args.head or len(local) > 1:
+        if scope != args.repository or snapshot["sha"] != args.head or len(local) > 1:
             mismatches.append("status")
         elif not local:
             missing.append("status")
