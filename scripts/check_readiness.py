@@ -650,27 +650,17 @@ def _relative(path: Path, repo_path: Path) -> str:
         return path.name
 
 
-def _read_text(path: Path) -> str | None:
+def _read_text(path: Path, *, strict: bool = False) -> str | None:
     try:
         if path.stat().st_size > MAX_TEXT_BYTES:
             return None
-        return path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
+        return path.read_text(encoding="utf-8", errors="strict" if strict else "replace")
+    except OSError, UnicodeDecodeError:
         return None
 
 
 def _line_of(text: str, match: re.Match[str]) -> int:
     return text.count("\n", 0, match.start()) + 1
-
-
-def _yaml_document(path: Path) -> Any:
-    text = _read_text(path)
-    if text is None:
-        raise EvidenceUnavailable("file could not be read or is too large")
-    try:
-        return yaml.safe_load(text)
-    except yaml.YAMLError as exc:
-        raise ConfigError(f"unparseable YAML in {path.name}: {exc}") from exc
 
 
 def _normalize_yaml_keys(value: Any) -> Any:
@@ -749,6 +739,36 @@ def evaluate_criterion(criterion: Criterion, context: EvalContext) -> RunResult:
     raise ConfigError(f"unknown criterion kind {criterion.kind!r}")
 
 
+def _required_problem(
+    results: list[tuple[Path, RunResult]], context: EvalContext
+) -> RunResult | None:
+    """A waiver for a measured failure cannot cover a missing measurement."""
+    first = None
+    for path, result in results:
+        if result.status == "pass":
+            continue
+        detail = f"{_relative(path, context.repo_path)}: {result.evidence}"
+        if result.status == "unavailable":
+            return RunResult("unavailable", detail)
+        if first is None:
+            first = RunResult(result.status, detail)
+    return first
+
+
+def _parse_result(path: Path, kind: str) -> RunResult:
+    text = _read_text(path, strict=True)
+    if text is None:
+        return RunResult("unavailable", "file could not be read or is too large")
+    try:
+        if kind == "json":
+            json.loads(text)
+        else:
+            yaml.safe_load(text)
+    except json.JSONDecodeError, yaml.YAMLError:
+        return RunResult("fail", f"invalid {kind.upper()}")
+    return RunResult("pass", "parsed")
+
+
 def evaluate_file_exists(criterion: Criterion, context: EvalContext) -> RunResult:
     spec = criterion.spec
     patterns = _patterns(spec)
@@ -757,10 +777,11 @@ def evaluate_file_exists(criterion: Criterion, context: EvalContext) -> RunResul
     parses = spec.get("parses")
     matched = _expand(context, patterns)
 
-    if match_all:
-        missing = [pattern for pattern in patterns if not _expand(context, [pattern])]
-        if missing:
-            return RunResult("fail", "missing: " + ", ".join(missing))
+    missing = (
+        [pattern for pattern in patterns if not _expand(context, [pattern])] if match_all else []
+    )
+    if not matched and missing:
+        return RunResult("fail", "missing: " + ", ".join(missing))
     if not matched:
         declared = _license_from_manifest(spec, context)
         if declared is not None:
@@ -769,35 +790,32 @@ def evaluate_file_exists(criterion: Criterion, context: EvalContext) -> RunResul
             return _empty_result(str(spec.get("on_empty", "fail")), "no paths declared")
         return RunResult("fail", "none of: " + ", ".join(patterns))
 
-    if non_empty and match_all:
-        # ``match: all`` promises every declared path; an empty one is absent
-        # for its purpose, so it must fail rather than be filtered out of the
-        # count that produces the pass.
-        empty = [path for path in matched if path.stat().st_size == 0]
-        if empty:
-            return RunResult(
-                "fail",
-                "empty files: " + ", ".join(_relative(path, context.repo_path) for path in empty),
-            )
-    readable = [path for path in matched if not non_empty or path.stat().st_size > 0]
+    readable: list[Path] = []
+    empty: list[str] = []
+    for path in matched:
+        try:
+            if non_empty and path.stat().st_size == 0:
+                empty.append(_relative(path, context.repo_path))
+                continue
+        except OSError:
+            return RunResult("unavailable", f"{_relative(path, context.repo_path)}: stat failed")
+        readable.append(path)
+
+    problem = None
+    if parses in ("json", "yaml"):
+        problem = _required_problem(
+            [(path, _parse_result(path, parses)) for path in readable], context
+        )
+        if problem is not None and problem.status == "unavailable":
+            return problem
+    if missing:
+        return RunResult("fail", "missing: " + ", ".join(missing))
+    if match_all and empty:
+        return RunResult("fail", "empty files: " + ", ".join(empty))
     if not readable:
-        first = _relative(matched[0], context.repo_path)
-        return RunResult("fail", f"matched files are empty: {first}")
-    if parses == "yaml":
-        for path in readable:
-            try:
-                _yaml_document(path)
-            except EvidenceUnavailable as exc:
-                return RunResult("unavailable", f"{_relative(path, context.repo_path)}: {exc}")
-            except ConfigError:
-                return RunResult("fail", f"{_relative(path, context.repo_path)}: invalid YAML")
-    elif parses == "json":
-        for path in readable:
-            text = _read_text(path)
-            try:
-                json.loads(text or "")
-            except json.JSONDecodeError:
-                return RunResult("fail", f"{_relative(path, context.repo_path)}: invalid JSON")
+        return RunResult("fail", f"matched files are empty: {empty[0]}")
+    if problem is not None:
+        return problem
     if match_all:
         return RunResult("pass", f"{len(patterns)} paths present")
     return RunResult("pass", _relative(readable[0], context.repo_path))
@@ -864,7 +882,7 @@ def _match_rule(spec: dict[str, Any], text: str) -> tuple[bool, str | None]:
 
 
 def _file_contains_result(path: Path, spec: dict[str, Any]) -> RunResult:
-    text = _read_text(path)
+    text = _read_text(path, strict=True)
     if text is None:
         return RunResult("unavailable", "file could not be read or is too large")
     matched, detail = _match_rule(spec, text)
@@ -906,10 +924,9 @@ def evaluate_file_contains(criterion: Criterion, context: EvalContext) -> RunRes
         (path, _file_contains_result(path, spec)) for path in files
     ]
     if match_all:
-        for path, result in results:
-            if result.status != "pass":
-                where = _relative(path, context.repo_path)
-                return RunResult(result.status, f"{where}: {result.evidence}")
+        problem = _required_problem(results, context)
+        if problem is not None:
+            return problem
         first_path, first_result = results[0]
         return RunResult("pass", _file_contains_evidence(first_path, first_result, context))
     unavailable: list[str] = []
@@ -1021,7 +1038,7 @@ def evaluate_yaml_path(criterion: Criterion, context: EvalContext) -> RunResult:
     match_all = spec.get("match", "all") == "all"
     results: list[tuple[Path, RunResult]] = []
     for path in files:
-        text = _read_text(path)
+        text = _read_text(path, strict=True)
         if text is None:
             results.append((path, RunResult("unavailable", "file could not be read")))
             continue
@@ -1033,11 +1050,9 @@ def evaluate_yaml_path(criterion: Criterion, context: EvalContext) -> RunResult:
         document = _normalize_yaml_keys(document)
         results.append((path, _requires(document, spec, context, criterion.id)))
     if match_all:
-        for path, result in results:
-            if result.status != "pass":
-                return RunResult(
-                    result.status, f"{_relative(path, context.repo_path)}: {result.evidence}"
-                )
+        problem = _required_problem(results, context)
+        if problem is not None:
+            return problem
         first_path, first_result = results[0]
         return RunResult(
             "pass",
