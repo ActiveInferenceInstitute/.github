@@ -518,3 +518,132 @@ def test_guide_roots_require_a_nonempty_tracked_markdown_directory(repo: Path, n
     git(repo, "add", ".")
     git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "add")
     invoke(repo, 2, "--public-guides", "--guide-root", "docs", "--guide-root", name)
+
+
+def test_stage_roots_find_nested_pages_and_keep_the_public_boundary(
+    repo: Path, tmp_path: Path
+) -> None:
+    stage = tmp_path / "edition"
+    (stage / "chapters/data").mkdir(parents=True)
+    (stage / "chapters-old").mkdir()
+    (stage / "chapters-old/index.html").write_text('<img src="archived.png">')
+    (stage / "index.html").write_text('<a href="chapters/intro.HTM">Read</a>')
+    (stage / "chapters/intro.HTM").write_text('<img src="../cover.png">')
+    (stage / "cover.png").write_bytes(b"cover")
+    page = "chapters/data/results.MARKDOWN"
+    (stage / page).write_text("[data](table.csv) [source](https://github.com/example/internal)")
+    (stage / "chapters/data/notes.md").write_text("# Notes")
+    args = (
+        "--stage",
+        str(stage),
+        "--renderer",
+        "build",
+        "--paired-guide",
+        "docs/model (A).md",
+        "--deny-github-repo",
+        "example/internal",
+    )
+    # A named entry page alone checks its direct links, even if a chapter is broken.
+    before = invoke(repo, 0, *args, "index.html")
+    roots = ("--stage-root", "chapters", "--stage-root", "chapters/data")
+    report = invoke(repo, 1, *args, *roots, "index.html", "chapters/intro.HTM")
+    assert report["tracked"] == before["tracked"]
+    staged = report["staged"]
+    assert staged["stage_roots"] == ["chapters", "chapters/data"]
+    assert staged["pages"] == ["chapters/data/notes.md", page, "chapters/intro.HTM", "index.html"]
+    assert staged["checked"] == 3
+    assert staged["missing"] == [{"page": page, "target": "table.csv"}]
+    assert staged["disallowed"] == [{"page": page, "occurrences": 1}]
+    assert "example/internal" not in json.dumps(report)
+    assert set(staged["sha256"]) == {*staged["pages"], "cover.png"}
+    (stage / "chapters/data/table.csv").write_text("value\n")
+    (stage / page).write_text("[data](table.csv)")
+    repaired = invoke(repo, 0, *args, *roots, "index.html")
+    assert "chapters/data/table.csv" in repaired["staged"]["sha256"]
+    assert invoke(repo, 1, *args, "--stage-root", ".")["staged"]["missing"] == [
+        {"page": "chapters-old/index.html", "target": "archived.png"}
+    ]
+
+
+def test_stage_discovery_checks_receipt_coverage_of_new_pages(repo: Path, tmp_path: Path) -> None:
+    stage = tmp_path / "edition"
+    receipt = write_receipt(repo, stage)
+    args = (
+        "--stage",
+        str(stage),
+        "--renderer",
+        "build",
+        "--stage-root",
+        ".",
+        "--render-receipt",
+        str(receipt),
+    )
+    assert invoke(repo, 0, *args)["pages"] == ["index.html"]
+    (stage / "appendix.md").write_text("[print](paper.pdf)")
+    result = invoke(repo, 1, *args)
+    assert not result["missing"]
+    assert result["receipt"]["findings"] == [{"kind": "unlisted", "path": "appendix.md"}]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "",
+        "..",
+        "../project",
+        "/docs",
+        "./docs",
+        "docs/",
+        "docs//a",
+        "DocS/a",
+        "bad\\name",
+        "missing",
+        "only-assets",
+        "docs/page.md",
+        "alias",
+        "alias/a",
+    ],
+)
+def test_stage_root_must_select_real_pages_in_a_canonical_directory(
+    repo: Path, tmp_path: Path, name: str
+) -> None:
+    stage = tmp_path / "edition"
+    (stage / "docs/a").mkdir(parents=True)
+    (stage / "docs/page.md").write_text("# Read")
+    (stage / "docs/a/intro.html").write_text("Read")
+    (stage / "only-assets").mkdir()
+    (stage / "only-assets/file.csv").write_text("x")
+    (stage / "alias").symlink_to("docs")
+    invoke(
+        repo,
+        2,
+        "--stage",
+        str(stage),
+        "--renderer",
+        "build",
+        "--stage-root",
+        "docs",
+        "--stage-root",
+        name,
+    )
+
+
+def test_discovery_refuses_symlinks_and_requires_a_separate_edition(
+    repo: Path, tmp_path: Path
+) -> None:
+    stage = tmp_path / "edition"
+    stage.mkdir()
+    (stage / "intro.md").write_text("# Read")
+    args = ("--stage-root", ".")
+    invoke(repo, 2, *args, "docs/guide.md")
+    invoke(repo, 2, *args, "--stage", str(repo), "--renderer", "build")
+    invoke(repo, 2, *args, "--stage", str(tmp_path), "--renderer", "build")
+    for name, target in [
+        ("outside.md", repo / "docs/guide.md"),
+        ("directory", repo / "docs"),
+        ("cycle", stage),
+    ]:
+        link = stage / name
+        link.symlink_to(target)
+        invoke(repo, 2, *args, "--stage", str(stage), "--renderer", "build")
+        link.unlink()
