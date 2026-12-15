@@ -34,6 +34,30 @@ those calls. Keep existing jobs and required contexts until a hosted canary in t
 the intended names and confirms that passing checks allow a merge and a failing check blocks it.
 Patch-only Dependabot auto-merge requires the same canary evidence.
 
+### Verify the source of a required check name
+
+The [required-context auditor](../../scripts/audit_required_contexts.py)
+compares the default branch's effective ruleset requirements with job names
+derived from the workflow files at one Git commit. A successful query can
+return an empty list of effective rules. If a status-check rule is present,
+the auditor requires a nonempty list of named checks. One malformed check
+makes the requirements for that repository unavailable, even when other
+names in the same response look valid.
+
+For each repository with required contexts, the auditor compares the local
+tracking ref with the exact remote branch. A successful Git query with no
+matching branch is insufficient. After matching, the auditor reads the
+workflow listing and contents by commit ID. This keeps a concurrent fetch
+from mixing a new job name with the previous source commit.
+
+Inspect `contract.unmeasured_repos` and `findings` before using a report.
+An incomplete measurement returns exit 3 unless a definite disagreement
+also requires exit 1. Check the branch name and access before fetching a
+stale tracking ref under the repository's usual procedures. A matching
+name cannot establish workflow activation, a successful run, review
+approval or publication by a required external service. For an external
+publisher, verify the [source-bound result](local-gnn.md) separately.
+
 ## The composite action
 
 `.github/actions/setup-python-uv/action.yml` installs `uv` and a pinned Python, so a workflow

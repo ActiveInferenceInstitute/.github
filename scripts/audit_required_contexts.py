@@ -9,7 +9,7 @@ Two rules make the measurement trustworthy:
 * The required string comes from the live ruleset API, never from a captured file.
   ``--capture`` compares a captured baseline against live state so that a stale
   capture is proven wrong rather than trusted.
-* The produced string is derived from ``git show origin/<default>:<path>``.  A
+* The produced string comes from the verified default commit by object ID. A
   working tree may be checked out on a preserved branch; reading it is how the
   2026-11-06 capture wrongly recorded two contexts as unsatisfiable.  The working
   tree is never read for derivation.
@@ -83,7 +83,7 @@ MATRIX_INDEX_RE = re.compile(r"matrix\[\s*['\"](?P<key>[^'\"]+)['\"]\s*\]")
 
 
 class AuditError(Exception):
-    """A usage or configuration error (exit code 2)."""
+    """A configuration error or missing evidence for an audited repository."""
 
 
 @dataclass(frozen=True)
@@ -881,23 +881,28 @@ def check_identity(expected: str, timeout: int = API_TIMEOUT) -> str:
 
 
 def required_contexts_from_ruleset(detail: Mapping[str, Any]) -> list[str]:
-    contexts: list[str] = []
+    """Read every requirement or reject the observation, including partial lists."""
+    contexts: set[str] = set()
     rules = detail.get("rules")
     if not isinstance(rules, list):
-        return contexts
+        raise AuditError("missing ruleset rules")
     for rule in rules:
-        if not isinstance(rule, dict) or rule.get("type") != "required_status_checks":
+        if not isinstance(rule, dict) or not isinstance(rule.get("type"), str):
+            raise AuditError("invalid ruleset rule")
+        if rule["type"] != "required_status_checks":
             continue
         parameters = rule.get("parameters")
         if not isinstance(parameters, dict):
-            continue
+            raise AuditError("missing required status check parameters")
         checks = parameters.get("required_status_checks")
-        if not isinstance(checks, list):
-            continue
+        if not isinstance(checks, list) or not checks:
+            raise AuditError("missing required status check list")
         for check in checks:
-            if isinstance(check, dict) and isinstance(check.get("context"), str):
-                contexts.append(check["context"])
-    return sorted(set(contexts))
+            context = check.get("context") if isinstance(check, dict) else None
+            if not isinstance(context, str) or not context.strip():
+                raise AuditError("invalid required status check context")
+            contexts.add(context)
+    return sorted(contexts)
 
 
 def fetch_rulesets(slug: str, branch: str) -> list[dict[str, Any]]:
@@ -908,12 +913,13 @@ def fetch_rulesets(slug: str, branch: str) -> list[dict[str, Any]]:
 
     effective: dict[int, list[dict[str, Any]]] = {}
     for rule in rules:
-        if not isinstance(rule, dict):
+        kind = rule.get("type") if isinstance(rule, dict) else None
+        if not isinstance(kind, str) or not kind.strip():
             raise AuditError(f"invalid effective rule for {slug}:{branch}")
-        if rule.get("type") != "required_status_checks":
+        if kind != "required_status_checks":
             continue
         ruleset_id = rule.get("ruleset_id")
-        if not isinstance(ruleset_id, int):
+        if type(ruleset_id) is not int or ruleset_id <= 0:
             raise AuditError(f"required status checks for {slug}:{branch} lack a ruleset ID")
         effective.setdefault(ruleset_id, []).append(rule)
     return [{"id": ruleset_id, "rules": effective[ruleset_id]} for ruleset_id in sorted(effective)]
@@ -932,21 +938,28 @@ def read_default_workflows(
     fetch: bool,
     timeout: int = GIT_TIMEOUT,
 ) -> tuple[dict[str, str], str, str | None]:
-    """Read workflow files from ``origin/<default>``; never from a working tree."""
-    local = git_text(repo_path, "rev-parse", "--verify", "-q", f"origin/{default_branch}")
+    """Pin the workflow listing and all its blobs to one verified default commit."""
+    tracking = f"refs/remotes/origin/{default_branch}"
+    remote_ref = f"refs/heads/{default_branch}"
+    local = git_text(repo_path, "rev-parse", "--verify", "-q", tracking)
     if local.returncode != 0:
         return {}, "", f"origin/{default_branch} is not available locally"
     local_sha = local.stdout.strip()
 
-    remote = git_text(
-        repo_path, "ls-remote", "origin", f"refs/heads/{default_branch}", timeout=timeout
-    )
+    remote = git_text(repo_path, "ls-remote", "origin", remote_ref, timeout=timeout)
     if remote.returncode != 0:
         return {}, local_sha, f"git ls-remote failed: {_stderr(remote)}"
-    fields = remote.stdout.split()
-    remote_sha = fields[0] if fields else ""
+    # ls-remote can succeed with no output and its patterns also match ref suffixes.
+    matches = []
+    for line in remote.stdout.splitlines():
+        oid, _, ref = line.partition("\t")
+        if ref == remote_ref:
+            matches.append(oid)
+    if len(matches) != 1 or not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", matches[0]):
+        return {}, local_sha, f"git ls-remote did not identify a unique commit for {remote_ref}"
+    remote_sha = matches[0]
 
-    if remote_sha and remote_sha != local_sha:
+    if remote_sha != local_sha:
         if not fetch:
             return (
                 {},
@@ -957,13 +970,13 @@ def read_default_workflows(
                 ),
             )
         fetched = git_text(
-            repo_path, "fetch", "--no-tags", "origin", default_branch, timeout=FETCH_TIMEOUT
+            repo_path, "fetch", "--no-tags", "origin", remote_ref, timeout=FETCH_TIMEOUT
         )
         if fetched.returncode != 0:
             return {}, local_sha, f"git fetch failed: {_stderr(fetched)}"
-        local = git_text(repo_path, "rev-parse", "--verify", "-q", f"origin/{default_branch}")
+        local = git_text(repo_path, "rev-parse", "--verify", "-q", tracking)
         local_sha = local.stdout.strip()
-        if remote_sha != local_sha:
+        if local.returncode != 0 or remote_sha != local_sha:
             return (
                 {},
                 local_sha,
@@ -973,9 +986,7 @@ def read_default_workflows(
                 ),
             )
 
-    listing = git_text(
-        repo_path, "ls-tree", "-r", "--name-only", f"origin/{default_branch}", "--", WORKFLOW_DIR
-    )
+    listing = git_text(repo_path, "ls-tree", "-r", "--name-only", local_sha, "--", WORKFLOW_DIR)
     if listing.returncode != 0:
         return {}, local_sha, f"git ls-tree failed: {_stderr(listing)}"
 
@@ -983,7 +994,7 @@ def read_default_workflows(
     for path in sorted(line.strip() for line in listing.stdout.splitlines() if line.strip()):
         if not path.endswith(WORKFLOW_SUFFIXES):
             continue
-        shown = git_text(repo_path, "show", f"origin/{default_branch}:{path}")
+        shown = git_text(repo_path, "show", f"{local_sha}:{path}")
         if shown.returncode != 0:
             return {}, local_sha, f"git show {path} failed: {_stderr(shown)}"
         contents[path] = shown.stdout
@@ -1043,6 +1054,9 @@ def build_report(
                 raise AuditError(f"repos/{slug} has no default_branch")
             branch = info["default_branch"]
             rulesets = fetch_rulesets(slug, branch)
+            required = sorted(
+                {name for ruleset in rulesets for name in required_contexts_from_ruleset(ruleset)}
+            )
         except AuditError as exc:
             findings.append(
                 {
@@ -1057,9 +1071,6 @@ def build_report(
             repo_reports[repo] = {"unavailable": str(exc), "required_contexts": []}
             continue
 
-        required = sorted(
-            {context for ruleset in rulesets for context in required_contexts_from_ruleset(ruleset)}
-        )
         if not required:
             without_required.append(repo)
             continue
