@@ -102,8 +102,9 @@ jobs:
           REVISION: ${{ inputs.revision }}
         run: |
           set -euo pipefail
-          if ! printf '%s' "$REVISION" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "::error::revision must be a 40-hex commit SHA, got '$REVISION'"
+          export LC_ALL=C
+          if [[ ! "$REVISION" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::revision must be a 40-hex commit SHA"
             exit 1
           fi
 
