@@ -2070,3 +2070,92 @@ def test_parser_limits_are_unavailable(
         patch.setattr(module.json, "loads", at_limit)
         result = module._parse_result(target, "json")
     assert result.status == "unavailable"
+
+
+@pytest.mark.parametrize(
+    ("check", "path", "contents", "workflow"),
+    [
+        ("floor_in_ci", "pyproject.toml", 'requires-python = ">=3.12"', "python-version: 3.12"),
+        (
+            "coverage_threshold_match",
+            "pyproject.toml",
+            "fail_under = 91",
+            "run: pytest --cov-fail-under=91",
+        ),
+        ("cname_match", "CNAME", "site.example.org", "url: https://site.example.org"),
+        ("node_pin", ".nvmrc", "22.11.0", "node-version: 22.11.0"),
+        ("node_pin", "package.json", '{"engines":{"node":"^22"}}', "node-version: ^22"),
+    ],
+)
+@pytest.mark.parametrize("broken", ["input", "workflow"])
+def test_cross_file_unavailable_cannot_be_waived(
+    tmp_path: Path, check: str, path: str, contents: str, workflow: str, broken: str
+) -> None:
+    ci = ".github/workflows/ci.yml"
+    repo = _make_repo(tmp_path, {path: contents, ci: workflow})
+    damaged = path if broken == "input" else ci
+    with (repo / damaged).open("ab") as stream:
+        stream.write(b"\n# bad byte \xff")
+    rule = _criterion("PAIR", "file-contains", paths=[path], **{check: True})
+    standard = _write_standard(tmp_path, [rule])
+    _write_manifest(
+        repo,
+        {
+            "schema": "aii-readiness/v1",
+            "tier": "core",
+            "waivers": [{"criterion": "PAIR", "reason": "migration"}],
+        },
+    )
+    result = _run_cli(*_repo_args(repo, standard, "--json", "--check"))
+    assert result.returncode == 3, (result.stdout, result.stderr)
+    report = json.loads(result.stdout)["repos"]["ActiveInferenceInstitute/example"]
+    assert report["criteria"]["PAIR"]["status"] == "unavailable"
+    assert damaged in report["criteria"]["PAIR"]["evidence"]
+    assert report["summary"]["waived"] == 0
+
+
+@pytest.mark.parametrize("check", ["floor_in_ci", "coverage_threshold_match"])
+def test_cross_file_partial_workflow_set(tmp_path: Path, check: str) -> None:
+    manifest = "pyproject.toml"
+    repo = _make_repo(
+        tmp_path,
+        {
+            manifest: 'requires-python = ">=3.12"\nfail_under=90',
+            ".github/workflows/a.yml": "run: pytest --cov-fail-under=90 # 3.12",
+        },
+    )
+    (repo / ".github/workflows/b.yml").write_bytes(b"\xff")
+    rule = _criterion("PAIR", "file-contains", paths=[manifest], **{check: True})
+    standard = _write_standard(tmp_path, [rule])
+    result = _run_cli(*_repo_args(repo, standard, "--json", "--check"))
+    assert result.returncode == (0 if check == "floor_in_ci" else 3)
+
+
+def test_cross_file_ignores_untracked_node_pin(tmp_path: Path) -> None:
+    repo = _make_repo(
+        tmp_path, {".nvmrc": "22.0", ".github/workflows/ci.yaml": "node-version: 22.0"}
+    )
+    _git(repo, "init", "-q")
+    _git(repo, "add", ".github")
+    rule = _criterion("PAIR", "file-contains", paths=[".nvmrc"], node_pin=True)
+    standard = _write_standard(tmp_path, [rule])
+    result = _run_cli(*_repo_args(repo, standard, "--json", "--check"))
+    assert result.returncode == 1, (result.stdout, result.stderr)
+
+
+@pytest.mark.parametrize("other", ["8.9e1", "90.5"])
+def test_cross_file_coverage_compares_each_workflow(tmp_path: Path, other: str) -> None:
+    repo = _make_repo(
+        tmp_path,
+        {
+            "pyproject.toml": "fail_under=90.5",
+            ".github/workflows/a.yml": "run: pytest --cov-fail-under=90.50",
+            ".github/workflows/b.yml": f"run: pytest --cov-fail-under={other}",
+        },
+    )
+    rule = _criterion(
+        "PAIR", "file-contains", paths=["pyproject.toml"], coverage_threshold_match=True
+    )
+    standard = _write_standard(tmp_path, [rule])
+    result = _run_cli(*_repo_args(repo, standard, "--json", "--check"))
+    assert result.returncode == (1 if other == "8.9e1" else 0)

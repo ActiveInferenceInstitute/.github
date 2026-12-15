@@ -944,19 +944,36 @@ def evaluate_file_contains(criterion: Criterion, context: EvalContext) -> RunRes
     return RunResult("fail", f"{_relative(path, context.repo_path)}: {result.evidence}")
 
 
-def _read_ci_text(context: EvalContext) -> str:
-    chunks: list[str] = []
-    for path in _expand(context, list(WORKFLOW_GLOBS)):
-        text = _read_text(path)
-        if text:
-            chunks.append(text)
-    return "\n".join(chunks)
-
-
-def _declared_python_floor(context: EvalContext) -> str | None:
-    text = _read_text(context.repo_path / "pyproject.toml")
+def _read_optional(context: EvalContext, name: str) -> str | RunResult:
+    """Absence is a policy input. Failure to read a present input is not."""
+    paths = _expand(context, [name])
+    if not paths:
+        return ""
+    path = paths[0]
+    text = _read_text(path, strict=True)
     if text is None:
-        return None
+        return RunResult("unavailable", f"{name}: unreadable or oversized")
+    return text
+
+
+def _read_ci_text(context: EvalContext) -> tuple[str, RunResult | None]:
+    chunks: list[str] = []
+    unreadable: list[str] = []
+    for path in _expand(context, list(WORKFLOW_GLOBS)):
+        text = _read_text(path, strict=True)
+        if text is None:
+            unreadable.append(_relative(path, context.repo_path))
+        elif text:
+            chunks.append(text)
+    problem = (
+        RunResult("unavailable", "unreadable workflows: " + ", ".join(unreadable))
+        if unreadable
+        else None
+    )
+    return "\n".join(chunks), problem
+
+
+def _declared_python_floor(text: str) -> str | None:
     match = re.search(r"""requires-python\s*=\s*["']([^"']+)["']""", text)
     if match is None:
         return None
@@ -965,65 +982,80 @@ def _declared_python_floor(context: EvalContext) -> str | None:
 
 
 def _floor_in_ci(context: EvalContext) -> RunResult:
-    floor = _declared_python_floor(context)
+    project = _read_optional(context, "pyproject.toml")
+    if isinstance(project, RunResult):
+        return project
+    floor = _declared_python_floor(project)
     if floor is None:
         return RunResult("fail", "requires-python is not declared in pyproject.toml")
-    ci_text = _read_ci_text(context)
+    ci_text, problem = _read_ci_text(context)
     if not ci_text:
-        return RunResult("fail", "no CI workflow declares the Python floor")
+        return problem or RunResult("fail", "no CI workflow declares the Python floor")
     if re.search(rf"(?<![\d.]){re.escape(floor)}(?![\d.])", ci_text):
         return RunResult("pass", f"pyproject.toml requires {floor}; CI exercises it")
-    return RunResult("fail", f"pyproject.toml requires {floor}; no CI matrix leg uses it")
+    return problem or RunResult(
+        "fail", f"pyproject.toml requires {floor}; no CI matrix leg uses it"
+    )
 
 
 def _coverage_threshold_match(context: EvalContext) -> RunResult:
-    pyproject = _read_text(context.repo_path / "pyproject.toml") or ""
+    pyproject = _read_optional(context, "pyproject.toml")
+    if isinstance(pyproject, RunResult):
+        return pyproject
     digits = r"[0-9](?:_?[0-9])*"
     number = (
         rf"([+-]?(?:{digits}(?:\.(?:{digits})?)?|\.{digits})"
         rf"(?:[eE][+-]?{digits})?)(?![\w.])"
     )
     declared = re.search(r"(?m)^\s*fail_under\s*=\s*" + number, pyproject)
-    ci_text = _read_ci_text(context)
-    enforced = re.search(r"--cov-fail-under[=\s]+" + number, ci_text) or re.search(
-        r"(?m)^\s*fail_under\s*=\s*" + number, ci_text
-    )
-    if declared is None and enforced is None:
+    ci_text, problem = _read_ci_text(context)
+    if problem is not None:
+        return problem
+    enforced = re.findall(r"--cov-fail-under[=\s]+" + number, ci_text)
+    enforced.extend(re.findall(r"(?m)^\s*fail_under\s*=\s*" + number, ci_text))
+    if declared is None and not enforced:
         return RunResult("not-applicable", "no coverage threshold declared")
-    if declared is None or enforced is None:
+    if declared is None or not enforced:
         return RunResult("not-applicable", "threshold declared in only one place")
-    if Decimal(declared.group(1).replace("_", "")) == Decimal(enforced.group(1).replace("_", "")):
-        return RunResult("pass", f"threshold {declared.group(1)} in both places")
-    return RunResult(
-        "fail",
-        f"pyproject.toml says {declared.group(1)}; CI enforces {enforced.group(1)}",
-    )
+    expected = Decimal(declared.group(1).replace("_", ""))
+    for value in enforced:
+        if Decimal(value.replace("_", "")) != expected:
+            return RunResult(
+                "fail", f"pyproject.toml says {declared.group(1)}; CI enforces {value}"
+            )
+    return RunResult("pass", f"threshold {declared.group(1)} in both places")
 
 
 def _cname_match(context: EvalContext) -> RunResult:
-    cname = _read_text(context.repo_path / "CNAME")
+    cname = _read_optional(context, "CNAME")
+    if isinstance(cname, RunResult):
+        return cname
     if cname is None or not cname.strip():
         return RunResult("not-applicable", "no CNAME file")
     host = cname.strip().splitlines()[0].strip()
-    ci_text = _read_ci_text(context)
+    ci_text, problem = _read_ci_text(context)
     if host and host in ci_text:
         return RunResult("pass", f"CNAME {host} appears in CI")
-    return RunResult("fail", f"CNAME {host} does not appear in any workflow")
+    return problem or RunResult("fail", f"CNAME {host} does not appear in any workflow")
 
 
 def _node_pin(context: EvalContext) -> RunResult:
-    nvmrc = _read_text(context.repo_path / ".nvmrc")
+    nvmrc = _read_optional(context, ".nvmrc")
+    if isinstance(nvmrc, RunResult):
+        return nvmrc
     pin = nvmrc.strip().splitlines()[0].strip() if nvmrc and nvmrc.strip() else None
     if pin is None:
-        package_text = _read_text(context.repo_path / "package.json") or ""
+        package_text = _read_optional(context, "package.json")
+        if isinstance(package_text, RunResult):
+            return package_text
         match = re.search(r'"node"\s*:\s*"([^"]+)"', package_text)
         pin = match.group(1) if match else None
     if pin is None:
         return RunResult("fail", "no Node version pin (.nvmrc or engines.node)")
-    ci_text = _read_ci_text(context)
+    ci_text, problem = _read_ci_text(context)
     if pin in ci_text:
         return RunResult("pass", f"Node pin {pin} appears in CI")
-    return RunResult("fail", f"Node pin {pin} does not appear in any workflow")
+    return problem or RunResult("fail", f"Node pin {pin} does not appear in any workflow")
 
 
 def evaluate_yaml_path(criterion: Criterion, context: EvalContext) -> RunResult:

@@ -73,6 +73,15 @@ of which name sorts first. A waiver for the missing block cannot cover
 the second workflow. After repairing that file, rerun the same check
 to see whether the measured failure still applies.
 
+For comparisons across files, check that the manifest and workflow
+files are tracked, readable UTF-8 within the size limit. A single
+readable workflow can witness a required Python floor, Node pin or
+CNAME. Without a witness, an unreadable workflow leaves the result
+unknown. Coverage requires all workflows to be readable. For example,
+if the project and one workflow require 90.5 percent but another
+workflow requires 89 percent, the comparison fails. These are text
+checks. They do not establish that a workflow ran.
+
 See the [evaluation contract](../../standards/README.md#the-five-evaluation-kinds)
 for YAML outcomes, indexed licenses, inverse criteria and numeric comparisons.
 
