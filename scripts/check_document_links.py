@@ -5,6 +5,7 @@ import hashlib
 import json
 import posixpath
 import re
+import stat
 import subprocess
 from collections.abc import Iterator
 from html.parser import HTMLParser
@@ -69,6 +70,48 @@ def staged(root: Path, name: str) -> Path | None:
     return path if path.is_relative_to(root) and path.exists() else None
 
 
+def relative_directory(name: str) -> PurePosixPath:
+    root = PurePosixPath(name)
+    if (
+        not root.parts
+        or root.is_absolute()
+        or ".." in root.parts
+        or root.as_posix() != name
+        or "\\" in name
+    ):
+        raise ValueError("Expected a canonical relative directory")
+    return root
+
+
+def staged_pages(stage: Path, name: str) -> set[str]:
+    """Walk a literal edition subtree without following directory or file aliases."""
+    root = stage
+    if name != ".":
+        for part in relative_directory(name).parts:
+            # Match the edition spelling even on a case-insensitive filesystem.
+            if not any(entry.name == part for entry in root.iterdir()):
+                raise ValueError(f"Unknown staged directory {name}")
+            root /= part
+            if not stat.S_ISDIR(root.lstat().st_mode):
+                raise ValueError("Expected a staged directory without symlinks")
+
+    found = set()
+    pending = [root]
+    while pending:
+        # iterdir and lstat propagate read errors. A partial scan must not look complete.
+        for entry in sorted(pending.pop().iterdir()):
+            mode = entry.lstat().st_mode
+            if stat.S_ISDIR(mode):
+                pending.append(entry)
+            elif not stat.S_ISREG(mode):
+                raise ValueError("Stage discovery requires regular files and directories")
+            elif entry.name.casefold().endswith((".html", ".htm", ".md", ".markdown")):
+                found.add(entry.relative_to(stage).as_posix())
+    if not found:
+        raise ValueError(f"No HTML or Markdown pages below staged directory {name}")
+    return found
+
+
 def source_digest(repo: Path, commit: str, name: str) -> str | None:
     entry = git(repo, "--literal-pathspecs", "ls-tree", "--full-tree", "-z", commit, "--", name)
     if not entry.startswith(b"100"):
@@ -92,6 +135,7 @@ def check(
     *,
     public_guides: bool = False,
     guide_roots: tuple[str, ...] = (),
+    stage_roots: tuple[str, ...] = (),
     render_receipt: Path | None = None,
     deny_github_repo: tuple[str, ...] = (),
 ) -> dict[str, object]:
@@ -102,17 +146,11 @@ def check(
     if guide_roots and not public_guides:
         raise ValueError("Guide roots require public guide discovery")
     for name in guide_roots:
-        root = PurePosixPath(name)
-        if (
-            not root.parts
-            or root.is_absolute()
-            or ".." in root.parts
-            or root.as_posix() != name
-            or "\\" in name
-        ):
-            raise ValueError("Expected a canonical directory relative to the repository")
-    if not pages and not public_guides:
-        raise ValueError("Supply at least one page or --public-guides")
+        relative_directory(name)
+    if stage_roots and not stage:
+        raise ValueError("--stage-root requires a staged edition")
+    if not pages and not public_guides and not stage_roots:
+        raise ValueError("Supply a page, --public-guides or --stage-root")
     if any(not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", s) for s in deny_github_repo):
         raise ValueError("Expected --deny-github-repo OWNER/REPOSITORY")
     pages = list(pages)
@@ -130,6 +168,10 @@ def check(
         stage = stage.resolve(strict=True)
         if not stage.is_dir():
             raise ValueError("Expected a staging directory")
+        if stage_roots and repo.resolve().is_relative_to(stage):
+            raise ValueError("Stage discovery requires a separate edition directory")
+        for name in sorted(set(stage_roots)):
+            pages.extend(staged_pages(stage, name))
     else:
         tree = git(repo, "ls-tree", "--full-tree", "-rtz", commit)
         discovered: set[str] = set()
@@ -203,6 +245,8 @@ def check(
         "disallowed": [{"page": p, "occurrences": n} for p, n in violations.items()],
     }
 
+    if stage_roots:
+        result["stage_roots"] = sorted(set(stage_roots))
     if render_receipt and stage:
         result["receipt"] = verify_receipt(
             render_receipt,
@@ -224,6 +268,13 @@ def main() -> int:
     parser.add_argument("--repo", type=Path, required=True, help="Git source repository")
     parser.add_argument("--commit", default="HEAD", help="Source revision (default HEAD)")
     parser.add_argument("--stage", type=Path, help="Check the rendered edition in this directory")
+    parser.add_argument(
+        "--stage-root",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="Check HTML and Markdown below a staged directory. Repeat or use . for all pages.",
+    )
     parser.add_argument("--renderer", help="Record the command that built the edition (never run)")
     parser.add_argument(
         "--public-guides", action="store_true", help="Discover tracked public guides"
@@ -272,6 +323,7 @@ def main() -> int:
             args.renderer,
             public_guides=args.public_guides,
             guide_roots=tuple(args.guide_root) if args.public_guides else (),
+            stage_roots=tuple(args.stage_root),
             render_receipt=args.render_receipt,
             deny_github_repo=tuple(args.deny_github_repo),
         )
