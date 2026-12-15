@@ -1,5 +1,5 @@
 {
-  "host_baseline": "422409a35666a22ab368fd7b5c48819a01f6303c",
+  "host_baseline": "d9f09a374158d1856cbe189459c40a4e720a8da4",
   "host_repository": "ActiveInferenceInstitute/.github",
   "schema": "aii-host-skill-bundle/v1",
   "selected_ids": [
@@ -28,7 +28,7 @@
     "url": "https://github.com/ActiveInferenceInstitute/.github/blob/4c20bcb63022cff16614cc6568ce71f4a2b8f4a6/standards/README.md"
   },
   "skills_source": {
-    "commit": "bf2042e70430b9ec5787559c7fca26b87d3c15aa",
+    "commit": "472c77a40b751349e09583bae328e5879249ee55",
     "repository": "ActiveInferenceInstitute/aii-active-inference-skills"
   }
 }
