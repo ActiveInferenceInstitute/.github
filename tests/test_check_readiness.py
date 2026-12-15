@@ -2021,7 +2021,7 @@ def test_unknown_tier_in_manifest_is_an_error(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("first", [True, False])
-@pytest.mark.parametrize("case", ["yaml", "json", "yaml-path", "nested"])
+@pytest.mark.parametrize("case", ["yaml", "json", "yaml-path"])
 def test_document_construction_errors_keep_the_report(
     tmp_path: Path, first: bool, case: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2032,7 +2032,6 @@ def test_document_construction_errors_keep_the_report(
         "yaml": "d: 2026-02-30",
         "yaml-path": "d: 2026-02-30",
         "json": "7" * 4800,
-        "nested": "[" * 3000 + "0" + "]" * 3000,
     }[case]
     partner = "x" * (_load_checker().MAX_TEXT_BYTES + 1) if case == "yaml" else "["
     repo = _make_repo(tmp_path, {unknown: value, other: partner})
@@ -2053,3 +2052,21 @@ def test_document_construction_errors_keep_the_report(
     report = json.loads(result.stdout)["repos"]["ActiveInferenceInstitute/example"]
     assert report["criteria"]["INPUTS"]["status"] == "unavailable"
     assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("error", [RecursionError, OverflowError])
+def test_parser_limits_are_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: type[Exception]
+) -> None:
+    """Decoder depth limits vary between Python implementations."""
+    module = _load_checker()
+    target = tmp_path / "data.json"
+    target.write_text("null", encoding="utf-8")
+
+    def at_limit(text: str) -> None:
+        raise error
+
+    with monkeypatch.context() as patch:
+        patch.setattr(module.json, "loads", at_limit)
+        result = module._parse_result(target, "json")
+    assert result.status == "unavailable"
