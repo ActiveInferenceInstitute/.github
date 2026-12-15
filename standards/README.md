@@ -54,7 +54,9 @@ file order from deciding whether a waiver can certify the check. The
 evidence identifies the first unavailable input in the ordered file list.
 
 For `parses: yaml` and `parses: json`, an unreadable, oversized or invalid
-UTF-8 document is `unavailable`. A readable syntax error is `fail`. A valid
+UTF-8 document is `unavailable`. The same applies when the parser cannot
+construct a value because of a date, numeric or nesting limit. A readable
+syntax error is `fail`. A valid
 null parses successfully. A non-empty YAML `null` or `~` document is not
 an empty file. For `yaml-path`, malformed YAML remains `unavailable`, and
 parsed null cannot satisfy a required dotted path. With `match: any` on

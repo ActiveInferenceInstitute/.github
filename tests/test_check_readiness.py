@@ -2018,3 +2018,38 @@ def test_unknown_tier_in_manifest_is_an_error(tmp_path: Path) -> None:
     result = _run_cli(*_repo_args(repo, standard, "--json"))
     assert result.returncode == 2, result.stderr
     assert "made-up-tier" in result.stderr
+
+
+@pytest.mark.parametrize("first", [True, False])
+@pytest.mark.parametrize("case", ["yaml", "json", "yaml-path", "nested"])
+def test_document_construction_errors_keep_the_report(
+    tmp_path: Path, first: bool, case: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Failed value construction must not discard an earlier report or become waivable."""
+    monkeypatch.setenv("PYTHONINTMAXSTRDIGITS", "4300")
+    unknown, other = ("a", "b") if first else ("b", "a")
+    value = {
+        "yaml": "d: 2026-02-30",
+        "yaml-path": "d: 2026-02-30",
+        "json": "7" * 4800,
+        "nested": "[" * 3000 + "0" + "]" * 3000,
+    }[case]
+    partner = "x" * (_load_checker().MAX_TEXT_BYTES + 1) if case == "yaml" else "["
+    repo = _make_repo(tmp_path, {unknown: value, other: partner})
+    rule = (
+        _criterion("INPUTS", "yaml-path", files=["a", "b"], require=["permissions"])
+        if case == "yaml-path"
+        else _criterion(
+            "INPUTS",
+            "file-exists",
+            paths=["a", "b"],
+            match="all",
+            parses="yaml" if case == "yaml" else "json",
+        )
+    )
+    standard = _write_standard(tmp_path, [rule])
+    result = _run_cli(*_repo_args(repo, standard, "--json", "--check"))
+    assert result.returncode == 3, result.stderr
+    report = json.loads(result.stdout)["repos"]["ActiveInferenceInstitute/example"]
+    assert report["criteria"]["INPUTS"]["status"] == "unavailable"
+    assert "Traceback" not in result.stderr

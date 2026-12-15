@@ -766,6 +766,9 @@ def _parse_result(path: Path, kind: str) -> RunResult:
             yaml.safe_load(text)
     except json.JSONDecodeError, yaml.YAMLError:
         return RunResult("fail", f"invalid {kind.upper()}")
+    except ValueError, OverflowError, RecursionError:
+        # Valid tokens can exceed a decoder's numeric or nesting limits.
+        return RunResult("unavailable", f"could not construct {kind.upper()} value")
     return RunResult("pass", "parsed")
 
 
@@ -1043,11 +1046,10 @@ def evaluate_yaml_path(criterion: Criterion, context: EvalContext) -> RunResult:
             results.append((path, RunResult("unavailable", "file could not be read")))
             continue
         try:
-            document = yaml.safe_load(text)
-        except yaml.YAMLError:
+            document = _normalize_yaml_keys(yaml.safe_load(text))
+        except yaml.YAMLError, ValueError, OverflowError, RecursionError:
             results.append((path, RunResult("unavailable", "document does not parse")))
             continue
-        document = _normalize_yaml_keys(document)
         results.append((path, _requires(document, spec, context, criterion.id)))
     if match_all:
         problem = _required_problem(results, context)
