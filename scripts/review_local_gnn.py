@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -75,6 +76,46 @@ def passed_tests(data: bytes, repo: str, pin: str) -> int:
     return int(match[1]) if match and match[1] == collected[0] else 0
 
 
+def junit_agrees(data: bytes, repo: str, count: int) -> bool:
+    """Compare the single-suite pytest XML used by the two parser checks."""
+    text = data.decode("utf-8")
+    if "<!DOCTYPE" in text or "\0" in text:
+        raise ValueError
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as error:
+        raise ValueError from error
+    if root.tag != "testsuites" or len(root) != 1 or root[0].tag != "testsuite":
+        return False
+    suite = root[0]
+    if count <= 0 or len(suite) != count:
+        return False
+    counts = {"tests": str(count), "failures": "0", "errors": "0", "skipped": "0"}
+    metadata = {"name", "time", "timestamp", "hostname"}
+    if any(set(node.attrib) - metadata - counts.keys() for node in (root, suite)):
+        return False
+    if any((node.text or "").strip() or (node.tail or "").strip() for node in root.iter()):
+        return False
+    for field, expected in counts.items():
+        if suite.get(field) != expected or root.get(field, expected) != expected:
+            return False
+    module = "tests.test_gnn_spec" if repo == RABBIT else "tests.test_gnn_conformance"
+    names = set()
+    for case in suite:
+        name = case.get("name", "")
+        if (
+            case.tag != "testcase"
+            or len(case)
+            or set(case.attrib) - {"classname", "name", "time"}
+            or case.get("classname") != module
+            or not name.startswith("test_")
+            or name in names
+        ):
+            return False
+        names.add(name)
+    return True
+
+
 def zero(value: object) -> bool:
     return type(value) is int and value == 0
 
@@ -104,6 +145,12 @@ def review(args: argparse.Namespace) -> dict[str, Any]:
     count = passed_tests(log, args.repository, args.pin)
     if not count:
         mismatches.append("log")
+    extra = {}
+    if args.junit is not None:
+        xml = read(args.junit)
+        extra["junit_sha256"] = hashlib.sha256(xml).hexdigest()
+        if not junit_agrees(xml, args.repository, count):
+            mismatches.append("junit")
     digest = None
     if args.execution is None:
         missing.append("execution")
@@ -139,6 +186,7 @@ def review(args: argparse.Namespace) -> dict[str, Any]:
         "head": args.head,
         "pin": args.pin,
         "log_sha256": hashlib.sha256(log).hexdigest(),
+        **extra,
         "tests": count,
         "execution_sha256": digest,
         "status_sha256": status_digest,
@@ -154,6 +202,7 @@ def main() -> int:
     parser.add_argument("--head", required=True, help="current PR commit")
     parser.add_argument("--pin", required=True, help="parser commit declared by the PR")
     parser.add_argument("--log", required=True, type=Path, help="combined output of the GNN arm")
+    parser.add_argument("--junit", type=Path, help="optional pytest XML for this parser suite")
     parser.add_argument("--execution", type=Path, help="governed exit.json from the same run")
     parser.add_argument("--status", type=Path, help="captured GitHub combined commit status")
     args = parser.parse_args()

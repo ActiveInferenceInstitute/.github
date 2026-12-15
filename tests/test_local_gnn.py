@@ -50,7 +50,7 @@ def records(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def run(root, expected, *, standalone=False, repo=REPO):
+def run(root, expected, *, standalone=False, repo=REPO, junit=False):
     args = [
         sys.executable,
         str(SCRIPT),
@@ -63,6 +63,8 @@ def run(root, expected, *, standalone=False, repo=REPO):
         "--log",
         str(root / "gate.log"),
     ]
+    if junit:
+        args.extend(["--junit", str(root / "tests.xml")])
     if not standalone:
         args.extend(
             ["--execution", str(root / "execution.json"), "--status", str(root / "status.json")]
@@ -170,3 +172,65 @@ def test_parser_commit_is_visible_in_skillference_log(records):
 def test_duplicate_fields_are_invalid(records):
     (records / "execution.json").write_text('{"payload":1,"payload":"sensitive"}')
     assert run(records, 2)["review"] == "invalid"
+
+
+JUNIT = (
+    '<testsuites name="pytest tests">'
+    '<testsuite tests="2" failures="0" skipped="0" errors="0" hostname="sensitive">'
+    '<testcase classname="tests.test_gnn_spec" name="test_first"/>'
+    '<testcase classname="tests.test_gnn_spec" name="test_second"/>'
+    "</testsuite></testsuites>"
+)
+
+
+def test_junit_cannot_substitute_for_publication(records):
+    (records / "tests.xml").write_text(JUNIT)
+    standalone = run(records, 3, standalone=True, junit=True)
+    assert standalone["missing"] == ["execution", "status"]
+    assert standalone["junit_sha256"] == hashlib.sha256(JUNIT.encode()).hexdigest()
+    assert run(records, 0, junit=True)["review"] == "consistent"
+    assert "junit_sha256" not in run(records, 0)
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        JUNIT.replace('tests="2"', 'tests="0"'),
+        JUNIT.replace('tests="2"', 'tests="3"'),
+        JUNIT.replace('errors="0"', 'errors="1"'),
+        JUNIT.replace('tests="2"', 'tests="2" status="failed"'),
+        JUNIT.replace("/>", ">skipped</testcase>", 1),
+        JUNIT.replace('failures="0"', 'failures="1"'),
+        JUNIT.replace('skipped="0"', 'skipped="1"'),
+        JUNIT.replace('skipped="0"', ""),
+        JUNIT.replace("<testsuites ", '<testsuites skipped="1" '),
+        JUNIT.replace("/>", "><failure/></testcase>", 1),
+        JUNIT.replace("/>", "><error/></testcase>", 1),
+        JUNIT.replace("/>", "><skipped/></testcase>", 1),
+        JUNIT.replace("/>", ' status="skipped"/>', 1),
+        JUNIT.replace("test_first", "test_second"),
+        JUNIT.replace("test_first", ""),
+        JUNIT.replace("tests.test_gnn_spec", "tests.test_gnn_conformance"),
+        JUNIT.replace("</testsuites>", "<testsuite/></testsuites>"),
+    ],
+)
+def test_junit_disagreement_overrides_otherwise_matching_inputs(records, report):
+    (records / "tests.xml").write_text(report)
+    assert run(records, 1, junit=True)["mismatches"] == ["junit"]
+
+
+@pytest.mark.parametrize("report", ["", "<xml", "<!DOCTYPE testsuites>" + JUNIT, "\0" + JUNIT])
+def test_junit_unreadable_or_unsupported_xml_is_invalid(records, report):
+    (records / "tests.xml").write_text(report)
+    assert run(records, 2, junit=True) == {"review": "invalid"}
+
+
+def test_skillference_xml_compares_the_expected_module(records):
+    repo = "ActiveInferenceInstitute/Active_Skillference"
+    pin = {"commit": PIN, "repository": "ActiveInferenceInstitute/Generalized_Notation_Notation"}
+    (records / "gate.log").write_text(json.dumps({"pin": pin}) + "\n" + SUMMARY)
+    check = records / "tests.xml"
+    check.write_text(JUNIT)
+    assert run(records, 1, standalone=True, repo=repo, junit=True)["mismatches"] == ["junit"]
+    check.write_text(JUNIT.replace("test_gnn_spec", "test_gnn_conformance"))
+    assert run(records, 3, standalone=True, repo=repo, junit=True)["tests"] == 2
