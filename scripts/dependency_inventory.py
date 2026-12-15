@@ -200,29 +200,68 @@ def bun(raw: bytes) -> Iterator[Row]:
         yield row
 
 
-def requirement_lines(raw: bytes) -> Iterator[tuple[int, re.Match[str] | None]]:
-    for number, line in enumerate(raw.decode().splitlines(), start=1):
+PROFILE = re.compile(
+    r"(?:requirements(?:[-_.][a-zA-Z0-9_.-]+)?|[a-zA-Z0-9_.-]+[-_.]requirements)\.txt"
+)
+EXACT = re.compile(
+    r"([a-zA-Z0-9](?:[a-zA-Z0-9_.-]*[a-zA-Z0-9])?)"
+    r"==([0-9]+(?:\.[0-9]+)*(?:\+[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)?)"
+)
+HASH = re.compile(r"--hash=sha256:[a-f0-9]{64}")
+
+
+def requirement_file(path: str) -> bool:
+    entry = Path(path)
+    return bool(PROFILE.fullmatch(entry.name)) or (
+        entry.parent.name == "requirements" and entry.suffix == ".txt"
+    )
+
+
+def requirements(raw: bytes) -> tuple[list[Row], list[int]]:
+    """Read a strict subset of numeric pins and optional SHA-256 continuations."""
+    entries: list[Row] = []
+    missing_hash = []
+    unsupported = []
+    lines = iter(enumerate(raw.decode().splitlines(), start=1))
+    for number, line in lines:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        text = re.split(r"\s+#", line.strip(), maxsplit=1)[0]
-        yield (
-            number,
-            re.fullmatch(
-                r"([a-zA-Z0-9][a-zA-Z0-9_.-]*)==([0-9]+(?:\.[0-9]+)*(?:\+[a-zA-Z0-9.]+)?)", text
-            ),
-        )
+        words: list[str] = []
+        while True:
+            continued = line.endswith((" \\", "\t\\"))
+            if continued and "#" in line:
+                # A comment could consume the hashes when a reader joins the lines.
+                unsupported.append(number)
+            line = line[:-1] if continued else line
+            words.extend(re.split(r"\s+#", line.strip(), maxsplit=1)[0].split())
+            if not continued:
+                break
+            _, line = next(lines, (0, ""))
+            if not line.lstrip().startswith("--hash="):
+                unsupported.append(number)
+                break
+        pin = EXACT.fullmatch(words[0]) if words else None
+        if not pin or not all(HASH.fullmatch(word) for word in words[1:]):
+            unsupported.append(number)
+            continue
+        name, version = pin.groups()
+        fields: Row = {"name": name, "version": version}
+        if len(words) > 1:
+            fields["artifact_sha256"] = [word.removeprefix("--hash=sha256:") for word in words[1:]]
+        else:
+            missing_hash.append(number)
+        row = record(fields, name, "requirement")
+        if "artifact_sha256" in fields:
+            row["artifact_sha256"] = fields["artifact_sha256"]
+        entries.append(row)
+    if len(missing_hash) < len(entries):
+        unsupported.extend(missing_hash)
+    return ([] if unsupported else entries), sorted(set(unsupported))
 
 
 def decode(filename: str, raw: bytes) -> Iterator[Row]:
     if filename == "bun.lock":
         yield from bun(raw)
-        return
-    if filename == "requirements.txt":
-        for _, exact in requirement_lines(raw):
-            if not exact:
-                raise ValueError("Not a plain numeric pin")
-            name, version = exact.groups()
-            yield record({"name": name, "version": version}, name, "requirement")
         return
     doc = (
         json.loads(raw, object_pairs_hook=unique_object)
@@ -283,12 +322,13 @@ def examine(root: Path, path: str, mode: str, blob: str) -> Row:
         result["status"] = "unparsed"
         return result
     try:
-        if name == "requirements.txt":
-            unsupported = [n for n, pin_match in requirement_lines(raw) if pin_match is None]
+        if requirement_file(path):
+            items, unsupported = requirements(raw)
             if unsupported:
                 result["unsupported_lines"] = unsupported
                 raise ValueError("Unresolved requirements")
-        items = list(decode(name, raw))
+        else:
+            items = list(decode(name, raw))
     except ValueError, TypeError, KeyError, OverflowError, RecursionError:
         result["status"] = "invalid-or-unsupported"
     else:
@@ -307,7 +347,7 @@ def inventory(root: Path, commit: str) -> Row:
                 continue
             meta, path = line.decode().split("\t", 1)
             mode, _, blob = meta.split()
-            if Path(path).name in LOCKS | UNPARSED:
+            if Path(path).name in LOCKS | UNPARSED or requirement_file(path):
                 files.append(examine(root, path, mode, blob))
     except ValueError, OSError, subprocess.SubprocessError:
         return result

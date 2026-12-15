@@ -56,7 +56,7 @@ is unchanged. A record hash is not a wheel checksum.
 | [Cargo.lock](https://doc.rust-lang.org/cargo/guide/cargo-toml-vs-cargo-lock.html) | Crate source, version and complete Git revision where present | Features and build targets still select the installed graph. |
 | lake-manifest.json | Git revision or local path classification | A revision does not establish successful compilation. |
 | bun.lock | Text version 2, config version 1, JSON with optional trailing commas. Each package uses a four-field registry tuple with an exact version, empty location, metadata object and SHA-512 integrity string. | The record and location are hashed separately. A digest in the lock cannot attest to downloaded bytes. Other tuples invalidate the file. |
-| requirements.txt | Only files composed entirely of simple numeric equality pins with optional local suffixes, comments and blank lines | A range, marker, option, include or unsupported expression makes the whole file incomplete. No partial set is promoted. |
+| [Python requirements profiles](#check-named-python-build-and-runtime-profiles) | Numeric equality pins, optional local suffixes and optional SHA-256 lists | A range, marker, include, direct URL or unsupported expression withholds all records in that file. |
 
 Binary bun.lockb, Yarn, Poetry, pnpm, PDM, Bundler, Go sum and Composer lock inputs are flagged without
 interpreting their package graphs. The exact filename list lives in the script. The scan
@@ -64,10 +64,31 @@ does not enter submodules or follow symlinks. Locate containers, other declarati
 names, build systems and vendored sources separately. Parsing checks the fields used in
 this report. Native package managers remain responsible for validating their formats.
 
+### Check named Python build and runtime profiles
+
+The build interpreter and the installed scientific backend can use different
+dependencies. Review each profile separately. The scanner recognizes
+`requirements.txt`, names such as `requirements-ci.txt`, `build-requirements.txt`
+and `backend.requirements.txt`, and `.txt` files directly inside a
+`requirements/` directory. Named profiles allow a period, hyphen or underscore
+between `requirements` and an ASCII identifier made of letters, digits and
+those separators. Discovery is case sensitive. It covers matching regular
+files at any depth in the commit, including examples and archived profiles.
+It cannot determine which ones ship with a release.
+
+A supported entry has one numeric equality pin such as `sample==1.0+cpu`.
+If an entry has a hash, every entry in that file must carry one or more
+`--hash=sha256:` values with 64 lowercase hexadecimal digits each. Hashes can
+share the pin line or follow a space and a line continuation backslash.
+The ordered digests appear in `artifact_sha256` and contribute to
+`record_sha256`. Compare the selected artifact bytes against a listed digest
+and retain the install record for the intended platform. Parsing this list
+alone cannot establish which distribution the installer selected.
+
 ### Locate incomplete inputs
 
-For a decoded `requirements.txt` file with unsupported expressions, `unsupported_lines`
-lists their one-based line numbers, counting comments and blank lines. Read the lines in
+For an unsupported expression in a Python profile, `unsupported_lines`
+lists its one-based starting line number, counting comments and blank lines. Read the lines in
 the same Git blob. The report omits the expressions. A single unsupported line withholds
 all rows from that file. Other files retain their own statuses. An empty set of rows on
 an incomplete file gives no lower bound above zero on the number of installed packages.
