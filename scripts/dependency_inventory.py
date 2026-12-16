@@ -10,7 +10,9 @@ import re
 import subprocess
 import tomllib
 from collections.abc import Iterator
-from pathlib import Path
+from contextlib import suppress
+from graphlib import CycleError, TopologicalSorter
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 LOCKS = {
@@ -211,6 +213,10 @@ EXACT = re.compile(
     r"([a-zA-Z0-9](?:[a-zA-Z0-9_.-]*[a-zA-Z0-9])?)"
     r"==([0-9]+(?:\.[0-9]+)*(?:\+[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)?)"
 )
+GITHUB_PIN = re.compile(
+    r"git\+https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*"
+    r"\.git@([a-f0-9]{40})"
+)
 HASH = re.compile(r"--hash=sha256:[a-f0-9]{64}")
 
 
@@ -226,8 +232,9 @@ def profile_kind(path: str) -> str | None:
     return {"requirements": "requirement", "constraints": "constraint"}.get(entry.parent.name)
 
 
-def requirements(raw: bytes, kind: str) -> tuple[list[Row], list[int]]:
-    """Read a strict subset of numeric pins and optional SHA-256 continuations."""
+def requirements(raw: bytes, kind: str, path: str) -> tuple[list[Row], list[int], list[Row]]:
+    """Read declarations without expanding references or invoking a resolver."""
+    includes: list[Row] = []
     entries: list[Row] = []
     missing_hash = []
     unsupported = []
@@ -249,6 +256,27 @@ def requirements(raw: bytes, kind: str) -> tuple[list[Row], list[int]]:
             if not line.lstrip().startswith("--hash="):
                 unsupported.append(number)
                 break
+        if (
+            kind == "requirement"
+            and len(words) == 2
+            and words[0] in {"-r", "--requirement"}
+            and re.fullmatch(r"[A-Za-z0-9_.-]+\.txt", words[1])
+        ):
+            child = PurePosixPath(path).with_name(words[1]).as_posix()
+            if profile_kind(child) == "requirement":
+                includes.append({"file": child, "line": number})
+                continue
+        if kind == "requirement" and len(words) == 3 and words[1] == "@":
+            location = GITHUB_PIN.fullmatch(words[2])
+            if (
+                location
+                and location[1] != "0" * 40
+                and re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?", words[0])
+            ):
+                reference = {"name": words[0], "location": words[2]}
+                entries.append(record(reference, words[0], "git", location[1]))
+                missing_hash.append(number)
+                continue
         pin = EXACT.fullmatch(words[0]) if words else None
         if not pin or not all(HASH.fullmatch(word) for word in words[1:]):
             unsupported.append(number)
@@ -267,7 +295,46 @@ def requirements(raw: bytes, kind: str) -> tuple[list[Row], list[int]]:
         entries.append(row)
     if len(missing_hash) < len(entries):
         unsupported.extend(missing_hash)
-    return ([] if unsupported else entries), sorted(set(unsupported))
+    return ([] if unsupported else entries), sorted(set(unsupported)), includes
+
+
+def link_profiles(files: list[Row]) -> None:
+    """Validate same-commit edges once. Never flatten repeated includes."""
+    profiles = {f["file"]: f for f in files if profile_kind(f["file"]) == "requirement"}
+    graph = TopologicalSorter(
+        {
+            name: {edge["file"] for edge in item.get("includes", [])}
+            for name, item in profiles.items()
+        }
+    )
+    # Graphlib still yields components independent of any cycles.
+    with suppress(CycleError):
+        graph.prepare()
+    hashed: dict[str, bool] = {}
+    while graph.is_active():
+        for name in graph.get_ready():
+            graph.done(name)
+            if name not in profiles or profiles[name]["status"] != "parsed":
+                continue
+            item = profiles[name]
+            edges = item.get("includes", [])
+            if any(edge["file"] not in hashed for edge in edges):
+                continue
+            modes = {"artifact_sha256" in row for row in item["records"]}
+            modes.update(hashed[edge["file"]] for edge in edges)
+            if len(modes) == 1:
+                hashed[name] = modes.pop()
+                for edge in edges:
+                    edge["blob"] = profiles[edge["file"]]["blob"]
+    for name, item in profiles.items():
+        if "includes" in item and name not in hashed:
+            edges = item.pop("includes")
+            failed = [edge for edge in edges if edge["file"] not in hashed]
+            item.update(
+                records=[],
+                status="invalid-or-unsupported",
+                unsupported_lines=[edge["line"] for edge in failed or edges],
+            )
 
 
 def decode(filename: str, raw: bytes) -> Iterator[Row]:
@@ -334,16 +401,18 @@ def examine(root: Path, path: str, mode: str, blob: str) -> Row:
         return result
     try:
         if kind := profile_kind(path):
-            items, unsupported = requirements(raw, kind)
+            items, unsupported, includes = requirements(raw, kind, path)
             if unsupported:
                 result["unsupported_lines"] = unsupported
                 raise ValueError("Unresolved requirements")
+            if includes:
+                result["includes"] = includes
         else:
             items = list(decode(name, raw))
     except ValueError, TypeError, KeyError, OverflowError, RecursionError:
         result["status"] = "invalid-or-unsupported"
     else:
-        result.update(status="parsed" if items else "empty", records=items)
+        result.update(status="parsed" if items or "includes" in result else "empty", records=items)
     return result
 
 
@@ -362,6 +431,7 @@ def inventory(root: Path, commit: str) -> Row:
                 files.append(examine(root, path, mode, blob))
     except ValueError, OSError, subprocess.SubprocessError:
         return result
+    link_profiles(files)
     parsed = bool(files) and all(f["status"] == "parsed" for f in files)
     result.update(commit=commit, files=files, status="parsed" if parsed else "incomplete")
     return result

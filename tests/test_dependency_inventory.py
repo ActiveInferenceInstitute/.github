@@ -430,3 +430,132 @@ def test_constraints_preserve_hashes_and_explicit_names_win(tmp_path: Path) -> N
     assert limits["records"][0]["artifact_sha256"] == [digest]
     assert limits["records"][0]["source"] == "constraint"
     assert requests["records"][0]["source"] == "requirement"
+
+
+def test_pinned_git_requirements_hash_the_locator_without_printing_it(tmp_path: Path) -> None:
+    repo = "git+https://github.com/example/private-key.git"
+    item = f"fep-model @ {repo}@{PIN}  # full revision"
+    rev = commit(tmp_path, {"requirements-source-pins.txt": item})
+    (file,) = read(tmp_path, rev)["files"]
+    (row,) = file["records"]
+    assert row["name"] == "fep-model" and row["source"] == "git"
+    assert row["version"] is None and row["revision"] == PIN
+    changed = commit(tmp_path, {"requirements-source-pins.txt": item.replace("example/", "other/")})
+    assert (
+        read(tmp_path, changed)["files"][0]["records"][0]["record_sha256"] != row["record_sha256"]
+    )
+    assert read(tmp_path, rev)["files"][0] == file
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "git+https://github.com/public/private-key.git@main",
+        "git+https://github.com/public/private-key.git@deadbeef",
+        "git+https://private-key@github.com/owner/model.git@" + PIN,
+        "git+https://github.com.evil.invalid/public/private-key.git@" + PIN,
+        "git+ssh://github.com/public/private-key.git@" + PIN,
+        "git+https://github.com/public/model.git@" + PIN + "#subdirectory=private-key",
+        "git+https://github.com/public/model.git@" + PIN + "?name=private-key",
+        "git+https://github.com/public/private-key.git@" + PIN + " ; python_version > '3.11'",
+        "git+https://github.com/public/private-key.git@" + "0" * 40,
+        "git+https://github.com/public/private-key.git@" + PIN + " --hash=sha256:" + "a" * 64,
+    ],
+)
+def test_unsupported_vcs_identity_withholds_all_rows(tmp_path: Path, value: str) -> None:
+    rev = commit(tmp_path, {"requirements.txt": "ok==1.0\nmodel @ " + value})
+    (file,) = read(tmp_path, rev, 3)["files"]
+    assert file["unsupported_lines"] == [2] and file["records"] == []
+
+
+def test_requirement_edges_preserve_ownership_and_use_committed_sibling(tmp_path: Path) -> None:
+    root = "examples/requirements.txt"
+    child = "examples/requirements-ci.txt"
+    last = "examples/requirements-test.txt"
+    rev = commit(
+        tmp_path,
+        {
+            root: "# selected profile\n-r requirements-ci.txt\nreader==2",
+            child: "--requirement requirements-test.txt # test tools",
+            last: "tool==4",
+            "requirements-ci.txt": "other==1",
+        },
+    )
+    (tmp_path / last).write_text("changed==7")
+    files = {f["file"]: f for f in read(tmp_path, rev)["files"]}
+    assert [r["name"] for r in files[root]["records"]] == ["reader"]
+    assert files[child]["records"] == [] and files[child]["status"] == "parsed"
+    assert files[last]["records"][0]["version"] == "4"
+    for parent, sub, line in [(root, child, 2), (child, last, 1)]:
+        assert files[parent]["includes"] == [
+            {"file": sub, "blob": files[sub]["blob"], "line": line}
+        ]
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "private-key.txt",
+        "../requirements-dev.txt",
+        "/requirements-dev.txt",
+        "https://private-key/requirements-dev.txt",
+        "constraints.txt",
+        "requirements-missing.txt",
+        "requirements.txt",
+        "requirements-dev.txt --extra-index-url x",
+    ],
+)
+def test_only_recognized_regular_siblings_can_supply_includes(tmp_path: Path, target: str) -> None:
+    rev = commit(
+        tmp_path,
+        {
+            "requirements.txt": f"one==1\n-r {target}",
+            "requirements-dev.txt": "ok==2",
+            "constraints.txt": "limit==3",
+        },
+    )
+    files = {f["file"]: f for f in read(tmp_path, rev, 3)["files"]}
+    profile = files["requirements.txt"]
+    assert profile["records"] == [] and "includes" not in profile
+    assert profile["unsupported_lines"] == [2]
+
+
+@pytest.mark.parametrize(
+    "leaf", ["", "unresolved>=1", "-r requirements.txt", "-r requirements-b.txt"]
+)
+def test_unusable_leaf_withholds_every_dependent_but_preserves_other_profiles(
+    tmp_path: Path, leaf: str
+) -> None:
+    rev = commit(
+        tmp_path,
+        {
+            "requirements.txt": "a==1\n-r requirements-b.txt",
+            "requirements-b.txt": "b==1\n-r requirements-c.txt",
+            "requirements-c.txt": leaf,
+            "requirements-ok.txt": "ok==1",
+        },
+    )
+    files = {f["file"]: f for f in read(tmp_path, rev, 3)["files"]}
+    for name in ("requirements.txt", "requirements-b.txt"):
+        assert files[name]["records"] == [] and files[name]["unsupported_lines"] == [2]
+        assert "includes" not in files[name]
+    assert files["requirements-ok.txt"]["records"][0]["name"] == "ok"
+
+
+def test_includes_do_not_mix_hash_modes_or_follow_links(tmp_path: Path) -> None:
+    (tmp_path / "requirements-link.txt").symlink_to("requirements-plain.txt")
+    rev = commit(
+        tmp_path,
+        {
+            "requirements.txt": "one==1\n-r requirements-link.txt",
+            "requirements-plain.txt": "ok==1",
+            "requirements-hashed.txt": "dep==2 --hash=sha256:" + "a" * 64,
+            "requirements-mixed.txt": "-r requirements-hashed.txt\n-r requirements-plain.txt",
+            "requirements-transitive.txt": "-r requirements-mixed.txt",
+        },
+    )
+    files = {f["file"]: f for f in read(tmp_path, rev, 3)["files"]}
+    for suffix in ("", "-mixed", "-transitive"):
+        file = files[f"requirements{suffix}.txt"]
+        assert file["status"] == "invalid-or-unsupported" and file["records"] == []
+    assert files["requirements-hashed.txt"]["status"] == "parsed"
