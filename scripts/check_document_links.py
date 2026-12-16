@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import posixpath
 import re
 import stat
@@ -62,12 +63,27 @@ def links(page: str, source: str) -> Iterator[str]:
 
 
 def git(repo: Path, *args: str) -> bytes:
-    return subprocess.check_output(["git", "-C", repo, *args])
+    """Read the selected repository's local objects, even when called by a Git hook."""
+    return subprocess.check_output(
+        ["git", "--no-replace-objects", "--no-lazy-fetch", "-C", repo, *args],
+        env={key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
+    )
 
 
-def staged(root: Path, name: str) -> Path | None:
-    path = (root / name).resolve()
-    return path if path.is_relative_to(root) and path.exists() else None
+def staged(root: Path, name: str, directories: dict[Path, set[str]]) -> Path | None:
+    """Require the edition's actual spellings, including on case-insensitive hosts."""
+    path = root
+    for part in PurePosixPath(name).parts:
+        if path not in directories:
+            if not path.is_dir():
+                return None
+            directories[path] = {entry.name for entry in path.iterdir()}
+        if part not in directories[path]:
+            return None
+        path = (path / part).resolve()
+        if not path.is_relative_to(root):
+            return None
+    return path if path.exists() else None
 
 
 def relative_directory(name: str) -> PurePosixPath:
@@ -196,6 +212,7 @@ def check(
         if public_guides and not discovered:
             raise ValueError("No tracked public guides at this revision")
         pages.extend(discovered)
+    directories: dict[Path, set[str]] = {}
     digests: dict[str, str] = {}
     checked = 0
     missing = []
@@ -203,7 +220,7 @@ def check(
         if not page or PurePosixPath(page).is_absolute() or ".." in PurePosixPath(page).parts:
             raise ValueError(f"Use a page relative to the selected root: {page}")
         if stage:
-            file = staged(stage, page)
+            file = staged(stage, page, directories)
             if file is None or not file.is_file():
                 raise ValueError(f"Missing staged page: {page}")
             data = file.read_bytes()
@@ -222,7 +239,7 @@ def check(
             )
             outside = name.startswith(("/", "../")) or name == ".."
             if not outside and stage:
-                item = staged(stage, name)
+                item = staged(stage, name, directories)
                 if item is not None and item.is_dir():
                     continue
                 if name in digests:
@@ -253,7 +270,7 @@ def check(
             commit,
             digests,
             lambda name: source_digest(repo, commit, name),
-            lambda name: artifact_digest(staged(stage, name)),
+            lambda name: artifact_digest(staged(stage, name, directories)),
         )
     return result
 
