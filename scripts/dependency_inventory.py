@@ -200,9 +200,13 @@ def bun(raw: bytes) -> Iterator[Row]:
         yield row
 
 
-PROFILE = re.compile(
-    r"(?:requirements(?:[-_.][a-zA-Z0-9_.-]+)?|[a-zA-Z0-9_.-]+[-_.]requirements)\.txt"
-)
+def profile_pattern(kind: str) -> re.Pattern[str]:
+    suffix = r"[a-zA-Z0-9_.-]+"
+    return re.compile(rf"(?:{kind}(?:[-_.]{suffix})?|{suffix}[-_.]{kind})\.txt")
+
+
+REQUIREMENTS = profile_pattern("requirements")
+CONSTRAINTS = profile_pattern("constraints")
 EXACT = re.compile(
     r"([a-zA-Z0-9](?:[a-zA-Z0-9_.-]*[a-zA-Z0-9])?)"
     r"==([0-9]+(?:\.[0-9]+)*(?:\+[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)?)"
@@ -210,14 +214,19 @@ EXACT = re.compile(
 HASH = re.compile(r"--hash=sha256:[a-f0-9]{64}")
 
 
-def requirement_file(path: str) -> bool:
+def profile_kind(path: str) -> str | None:
+    """Classify explicit names before directory conventions, without reading install commands."""
     entry = Path(path)
-    return bool(PROFILE.fullmatch(entry.name)) or (
-        entry.parent.name == "requirements" and entry.suffix == ".txt"
-    )
+    if entry.suffix != ".txt":
+        return None
+    if CONSTRAINTS.fullmatch(entry.name):
+        return "constraint"
+    if REQUIREMENTS.fullmatch(entry.name):
+        return "requirement"
+    return {"requirements": "requirement", "constraints": "constraint"}.get(entry.parent.name)
 
 
-def requirements(raw: bytes) -> tuple[list[Row], list[int]]:
+def requirements(raw: bytes, kind: str) -> tuple[list[Row], list[int]]:
     """Read a strict subset of numeric pins and optional SHA-256 continuations."""
     entries: list[Row] = []
     missing_hash = []
@@ -250,7 +259,9 @@ def requirements(raw: bytes) -> tuple[list[Row], list[int]]:
             fields["artifact_sha256"] = [word.removeprefix("--hash=sha256:") for word in words[1:]]
         else:
             missing_hash.append(number)
-        row = record(fields, name, "requirement")
+        if kind == "constraint":
+            fields["source"] = kind
+        row = record(fields, name, kind)
         if "artifact_sha256" in fields:
             row["artifact_sha256"] = fields["artifact_sha256"]
         entries.append(row)
@@ -322,8 +333,8 @@ def examine(root: Path, path: str, mode: str, blob: str) -> Row:
         result["status"] = "unparsed"
         return result
     try:
-        if requirement_file(path):
-            items, unsupported = requirements(raw)
+        if kind := profile_kind(path):
+            items, unsupported = requirements(raw, kind)
             if unsupported:
                 result["unsupported_lines"] = unsupported
                 raise ValueError("Unresolved requirements")
@@ -347,7 +358,7 @@ def inventory(root: Path, commit: str) -> Row:
                 continue
             meta, path = line.decode().split("\t", 1)
             mode, _, blob = meta.split()
-            if Path(path).name in LOCKS | UNPARSED or requirement_file(path):
+            if Path(path).name in LOCKS | UNPARSED or profile_kind(path):
                 files.append(examine(root, path, mode, blob))
     except ValueError, OSError, subprocess.SubprocessError:
         return result
