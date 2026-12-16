@@ -1,0 +1,14 @@
+{
+  "anchors": [
+    "pyproject.toml",
+    "scripts/check_calendar.py",
+    "scripts/check_calendar_release.py",
+    "standards/calendar-versioning.md",
+    ".github/workflows/calendar-release.yml"
+  ],
+  "mode": "python",
+  "rationale": "The project environment and checker use a calendar version. This repository is not published as a distribution.",
+  "repository": "ActiveInferenceInstitute/.github",
+  "schema": 1,
+  "tag": "v2026.12.16"
+}

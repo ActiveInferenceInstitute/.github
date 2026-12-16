@@ -1,0 +1,66 @@
+# Optional, read-only calendar gate. No release, deployment or package upload.
+name: Calendar release (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      revision:
+        description: Full reviewed commit of ActiveInferenceInstitute/.github containing the checker
+        type: string
+        required: true
+      tag:
+        description: Proposed UTC calendar release tag
+        type: string
+        required: true
+      previous:
+        description: Last calendar tag for this repository, empty for its first release
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calendar-release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calendar-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Check inputs before selecting the validator
+        env:
+          REVISION: ${{ inputs.revision }}
+          PROPOSED: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag && "$PROPOSED" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::The proposal must match the triggering tag"
+            exit 1
+          fi
+      - name: Read the calling repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          persist-credentials: false
+      - name: Read the reviewed calendar checker
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ActiveInferenceInstitute/.github
+          ref: ${{ inputs.revision }}
+          path: policy
+          persist-credentials: false
+      - name: Validate the exact commit without importing project code
+        env:
+          PROPOSED: ${{ inputs.tag }}
+          PREVIOUS: ${{ inputs.previous }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          test "$(git -C policy rev-parse HEAD)" = "$REVISION"
+          args=(--root project --repository "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA")
+          if [[ -n "$PREVIOUS" ]]; then args+=(--previous "$PREVIOUS"); fi
+          python3 -B policy/scripts/check_calendar_release.py "${args[@]}" -- "$PROPOSED"
