@@ -25,7 +25,7 @@ case "$repo" in
     pin=$(git -C "$checkout" show "$head:gnn/upstream.json" | jq -er .commit) ;;
   *) exit 2 ;;
 esac
-set -- --repository "$repo" --head "$head" --pin "$pin" --log "$log"
+set -- --repository "$repo" --head "$head" --pin "$pin" --source "$checkout" --log "$log"
 code=0
 uv run --frozen python scripts/review_local_gnn.py "$@" || code=$?
 test "$code" = 3
@@ -41,6 +41,31 @@ output starts with the validator JSON and ends with pytest. For separate
 validator and pytest files from a governed Skillference execution, join
 copies in that order with a newline. Keep both originals and check all
 model-specific findings.
+
+## Compare the log with the committed inputs
+
+Use `--source` for a review against the PR head. The command reads Git
+objects at `--head` without fetching, following replacement refs, running
+code from the PR or using working-copy files. It compares the full
+`--pin` with the committed declaration and records its file digest in
+`pin_sha256`. If an object is unavailable, the review exits 2. A
+contradiction adds `source` to the mismatches and returns 1. Omitting
+`--source` preserves the earlier log-only comparison.
+
+- For Rabbit, check the declared parser repository, tag, revision and
+  number of distinct model files against the importer and final summary.
+  The importer must report a successful pointer and verdict. The output
+  includes `spec_count`. A count cannot identify which models were parsed.
+- For Skillference, the model path and `spec_sha256` must match the exact
+  committed specification. The validator must report the pinned tag and
+  the discrete agent's two states, two observations and two actions, with
+  distinct, nonempty check descriptions. Review those checks and the
+  numerical results separately. The comparison never recomputes the
+  agent's expected free energy.
+
+These comparisons detect mismatched inputs but cannot authenticate a log
+or authorize a status. Inspect the original source binding, zero-skip
+report and governed execution independently.
 
 ## Compare the collected tests with a pytest report
 
