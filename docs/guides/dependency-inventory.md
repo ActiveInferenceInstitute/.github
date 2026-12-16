@@ -56,7 +56,7 @@ is unchanged. A record hash is not a wheel checksum.
 | [Cargo.lock](https://doc.rust-lang.org/cargo/guide/cargo-toml-vs-cargo-lock.html) | Crate source, version and complete Git revision where present | Features and build targets still select the installed graph. |
 | lake-manifest.json | Git revision or local path classification | A revision does not establish successful compilation. |
 | bun.lock | Text version 2, config version 1, JSON with optional trailing commas. Each package uses a four-field registry tuple with an exact version, empty location, metadata object and SHA-512 integrity string. | The record and location are hashed separately. A digest in the lock cannot attest to downloaded bytes. Other tuples invalidate the file. |
-| [Python requirements profiles](#check-named-python-build-and-runtime-profiles) | Numeric equality pins, optional local suffixes and optional SHA-256 lists | A range, marker, include, direct URL or unsupported expression withholds all records in that file. |
+| [Python requirements and constraints](#check-named-python-build-and-runtime-profiles) | Numeric equality pins, optional local suffixes and optional SHA-256 lists | A range, marker, include, direct URL or unsupported expression withholds all records in that file. |
 
 Binary bun.lockb, Yarn, Poetry, pnpm, PDM, Bundler, Go sum and Composer lock inputs are flagged without
 interpreting their package graphs. The exact filename list lives in the script. The scan
@@ -67,14 +67,28 @@ this report. Native package managers remain responsible for validating their for
 ### Check named Python build and runtime profiles
 
 The build interpreter and the installed scientific backend can use different
-dependencies. Review each profile separately. The scanner recognizes
-`requirements.txt`, names such as `requirements-ci.txt`, `build-requirements.txt`
-and `backend.requirements.txt`, and `.txt` files directly inside a
-`requirements/` directory. Named profiles allow a period, hyphen or underscore
-between `requirements` and an ASCII identifier made of letters, digits and
-those separators. Discovery is case sensitive. It covers matching regular
-files at any depth in the commit, including examples and archived profiles.
-It cannot determine which ones ship with a release.
+dependencies. Review each profile separately. The scanner recognizes these case-sensitive names
+at any depth in the commit, including examples and archived profiles.
+
+| Source | Examples | Meaning |
+| --- | --- | --- |
+| `requirement` | `requirements.txt`, `requirements-ci.txt`, `build-requirements.txt`, `requirements/docs.txt` | A profile may request packages for installation. |
+| `constraint` | `constraints.txt`, `constraints-dev.txt`, `build-constraints.txt`, `constraints/ci.txt` | A pin limits the version of a package if another input requests it. |
+
+Named profiles allow a period, hyphen or underscore between the keyword and
+an ASCII identifier made of letters, digits and those separators. A matching
+filename takes precedence over its immediate parent directory. A filename
+matching both patterns is classified as a constraint. Other `.txt` files
+immediately inside `requirements/` or `constraints/` inherit that directory's kind.
+
+For example, when CI pairs `-r requirements-dev.txt` with `-c constraints-dev.txt`,
+inspect both files at the same commit. A constraint of `sample==2` produces
+a separate record even if the requirement says `sample>=1`. The requirement
+still reports an unsupported line and the command exits 3. Identical pins
+in the two kinds have distinct record digests. File names are a convention.
+Check the installer invocation to establish actual use, then inspect its
+resolved environment. The scanner does not follow includes or determine
+which profiles ship.
 
 A supported entry has one numeric equality pin such as `sample==1.0+cpu`.
 If an entry has a hash, every entry in that file must carry one or more

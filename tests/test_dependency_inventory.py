@@ -359,3 +359,74 @@ def test_profile_symlink_stays_unresolved(tmp_path: Path) -> None:
     (tmp_path / "requirements-dev.txt").symlink_to("data")
     rev = commit(tmp_path, {"data": "one==1.0"})
     assert read(tmp_path, rev, 3)["files"][0]["status"] == "non-regular"
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "constraints.txt",
+        "constraints-dev.txt",
+        "build-constraints.txt",
+        "constraints/ci.txt",
+        "requirements/constraints_dev.txt",
+        "profiles/py312.constraints.txt",
+        "requirements-constraints.txt",
+    ],
+)
+def test_constraints_stay_distinct_from_requirements(tmp_path: Path, filename: str) -> None:
+    text = "sample==1.0+cpu\n"
+    rev = commit(
+        tmp_path,
+        {
+            filename: text,
+            "requirements.txt": text,
+            "modelconstraints.txt": "unrelated",
+            "notes/constraints-old.txt.bak": "unrelated",
+        },
+    )
+    (tmp_path / filename).write_text("uncommitted")
+    files = {item["file"]: item for item in read(tmp_path, rev)["files"]}
+    assert set(files) == {filename, "requirements.txt"}
+    (pin,) = files[filename]["records"]
+    (requirement,) = files["requirements.txt"]["records"]
+    assert pin["source"] == "constraint"
+    assert requirement["source"] == "requirement"
+    assert pin["version"] == requirement["version"] == "1.0+cpu"
+    assert pin["record_sha256"] != requirement["record_sha256"]
+
+
+def test_constraints_do_not_resolve_or_override_a_requirement(tmp_path: Path) -> None:
+    rev = commit(
+        tmp_path,
+        {"requirements-dev.txt": "sample>=2\n", "constraints-dev.txt": "sample==1\n"},
+    )
+    pins, requests = read(tmp_path, rev, 3)["files"]
+    assert pins["records"][0]["source"] == "constraint"
+    assert requests["unsupported_lines"] == [1]
+    assert requests["records"] == []
+
+
+def test_incomplete_constraints_withhold_all_rows(tmp_path: Path) -> None:
+    rev = commit(
+        tmp_path,
+        {"requirements.txt": "one==1\n", "constraints.txt": "one==1\n-c private-key\n"},
+    )
+    limits, requests = read(tmp_path, rev, 3)["files"]
+    assert limits["unsupported_lines"] == [2]
+    assert limits["records"] == []
+    assert requests["status"] == "parsed"
+
+
+def test_constraints_preserve_hashes_and_explicit_names_win(tmp_path: Path) -> None:
+    digest = "ab" * 32
+    rev = commit(
+        tmp_path,
+        {
+            "constraints/requirements.txt": "sample==1\n",
+            "constraints/linux.txt": f"sample==1 --hash=sha256:{digest}\n",
+        },
+    )
+    limits, requests = read(tmp_path, rev)["files"]
+    assert limits["records"][0]["artifact_sha256"] == [digest]
+    assert limits["records"][0]["source"] == "constraint"
+    assert requests["records"][0]["source"] == "requirement"
