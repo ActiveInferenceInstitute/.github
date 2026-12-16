@@ -1,0 +1,425 @@
+{
+  "observed": "2026-12-16",
+  "repositories": [
+    {
+      "baseline": "9a0a85a338f49ce1b40c472f5bce552655cfbba6",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/.github",
+      "scope": "repository"
+    },
+    {
+      "baseline": "2dcce024a0d696a131172e1277de2c8363228e7c",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/AEOS",
+      "scope": "repository"
+    },
+    {
+      "baseline": "bf51256acc8609a7b234b29fdedcf9fa7ec9cbdd",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/ATLAS",
+      "scope": "repository"
+    },
+    {
+      "baseline": "45f7022cf01793bf017d8a23ae5de76e44b0beae",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/ActInf_RxInfer",
+      "scope": "repository"
+    },
+    {
+      "baseline": "eae2fcec35a0b49668dfc68976285695d1641a8b",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/ActiveBlockference",
+      "scope": "repository"
+    },
+    {
+      "baseline": "031911173fdcc55c4e2e44ee2db9f33411a283b7",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/ActiveInferenceCategoryTheory",
+      "scope": "repository"
+    },
+    {
+      "baseline": "0baad6ef990eba0d54d7d1e2f3c4417a61bdd05b",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/ActiveInferenceImplementations",
+      "scope": "repository"
+    },
+    {
+      "baseline": "8770d94d2fbb0aadd59e4277891c82e3dd6c635b",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/ActiveInferenceJournal",
+      "scope": "repository"
+    },
+    {
+      "baseline": "fb00a1713e5968d759bb001e6609591b4eecf33b",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Active_Cardference",
+      "scope": "repository"
+    },
+    {
+      "baseline": "674250b129ec1188914091043818da6d8c3885ae",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Active_Chessference",
+      "scope": "repository"
+    },
+    {
+      "baseline": "563f9649ee415465bc9c13f1cb26c0a6ad21d20f",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Active_Fedference",
+      "scope": "repository"
+    },
+    {
+      "baseline": "da6a2604bf7b9e661a1a4ae21270e18f3c8a07a3",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Active_InferAnts",
+      "scope": "repository"
+    },
+    {
+      "baseline": "0d3b960bc5ec32c6f4416d408eb3aacc63ba41fc",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Active_Inference_Ontology",
+      "scope": "repository"
+    },
+    {
+      "baseline": "3e6c5c0e82d742bc26cfdaef3e5e652bffe7e600",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Active_Skillference",
+      "scope": "repository"
+    },
+    {
+      "baseline": "175c1e1890bd11c811b1d1f842af0d80576fb2a4",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Biofirm",
+      "scope": "repository"
+    },
+    {
+      "baseline": "f2d2c4e309dbf813b89d511ec5e9dc70fabbc393",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/CEREBRUM",
+      "scope": "repository"
+    },
+    {
+      "baseline": "600951610fbbe8ba15b3ccc1ff408d034440c8cc",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/COGANT",
+      "scope": "repository"
+    },
+    {
+      "baseline": "32aeece00f7012aec2aa8e2c1ba947e6dc8a61f0",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/FEP_Evolution",
+      "scope": "repository"
+    },
+    {
+      "baseline": "48e4062ecd36b9fb3acaba3534114bab0a66ef88",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/FieldShifter",
+      "scope": "repository"
+    },
+    {
+      "baseline": "94d0485c9f1db85017255c7ae1d70f0e855b01ca",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/GEO_INFER",
+      "scope": "repository"
+    },
+    {
+      "baseline": "9ce9123edb644643e42fea6ef5edbb98bcb6f55f",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Garden-of-Iris",
+      "scope": "repository"
+    },
+    {
+      "baseline": "736e74491ccecaa41101e4b117582be36122f09c",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Generalized_Notation_Notation",
+      "scope": "gnn-software"
+    },
+    {
+      "baseline": "8a3d52921be58a27bc84c23d2662cfe794da2621",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Journal_Utilities",
+      "scope": "repository"
+    },
+    {
+      "baseline": "5ab2c26c5f1f9fe6e971f22521f92b4e7ced3a32",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Knowledge-Engineering",
+      "scope": "repository"
+    },
+    {
+      "baseline": "5ec34483cc150d8a5bade7443bdc0b4c52ab1e9b",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/NoOrg",
+      "scope": "repository"
+    },
+    {
+      "baseline": "b01db5284e4c827107b6dead3f7de4755af5c2d5",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Parr_et_al_2022_ActInf_Textbook",
+      "scope": "repository"
+    },
+    {
+      "baseline": "2288a334087f6bd68842755c2d496163eeb3542d",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Start",
+      "scope": "repository"
+    },
+    {
+      "baseline": "893463ec1f88c77d73a708fb203c7de858726933",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Step_By_Step_Active_Inference",
+      "scope": "repository"
+    },
+    {
+      "baseline": "6acab8d190fac193b2ad62fd7871ab008895e31a",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Symposium",
+      "scope": "repository"
+    },
+    {
+      "baseline": "addaccbabd81f8f18c7e1253623ed14891cfdd08",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/Working_Groups",
+      "scope": "repository"
+    },
+    {
+      "baseline": "35e48b177c61dc3210df0de7009b40cef92f0e91",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/act_inf_metaanalysis",
+      "scope": "repository"
+    },
+    {
+      "baseline": "a3b422519b93911ece3f7df8851b9b79b6fbba5d",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/active-computeference",
+      "scope": "repository"
+    },
+    {
+      "baseline": "c138a995fd6a31ba141e099a808456cf5c6cc040",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/active_fractal_rabbit",
+      "scope": "repository"
+    },
+    {
+      "baseline": "ae731fcf2e12849b7f769b152aec0d8b75f4f7aa",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/active_inference_battleship",
+      "scope": "repository"
+    },
+    {
+      "baseline": "3233fb52b3cf7bf74c620be58dce6a4e42eaf088",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/active_inference_language_model",
+      "scope": "repository"
+    },
+    {
+      "baseline": "70a1c75ea6d548156ac0c90afebf3bcc8ddcae3f",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/active_inference_power",
+      "scope": "repository"
+    },
+    {
+      "baseline": "fd82721feb3a556276005c172ff2ededfb78b7c3",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/aii-active-inference-skills",
+      "scope": "repository"
+    },
+    {
+      "baseline": "bb1a61aec7de11284e46bdd0c1add33bf3f40807",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/aii-config",
+      "scope": "repository"
+    },
+    {
+      "baseline": "58020f74425ef6517b3fc01fb55a1c30c1cb24b5",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/aii-evidence",
+      "scope": "repository"
+    },
+    {
+      "baseline": "f0b8f62c67b905466dffa4ae61b58713e6f3da9a",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/aii-org",
+      "scope": "repository"
+    },
+    {
+      "baseline": "44f84811206ed70b53c2fd32ab201fbcabde3255",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/aii-publish",
+      "scope": "repository"
+    },
+    {
+      "baseline": "3d8bda5c34135f757fda73b5151ba23288afb71e",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/aii-software",
+      "scope": "repository"
+    },
+    {
+      "baseline": "9efab68eff44d1ef79ae1e4d4c6330b721cc4d04",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/aii-visualize",
+      "scope": "repository"
+    },
+    {
+      "baseline": "9fe89b6ecf6c7b4982f0e2d72e1225b72b0e912b",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/cognitive",
+      "scope": "repository"
+    },
+    {
+      "baseline": "0fb97b7b28010c4d971e854e1d7ac2beef2b456e",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/courses",
+      "scope": "repository"
+    },
+    {
+      "baseline": "be32b8e6daf0eeed1972381a26e863d8ae6eb629",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/fep_formal",
+      "scope": "repository"
+    },
+    {
+      "baseline": "640c35355401592851509338349c3f28b887a081",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/fundamentals",
+      "scope": "repository"
+    },
+    {
+      "baseline": "d727269950ee75151e9047f432c8bdbb7c425af8",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-benchmarks",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "5c6cf02d05d0c9b1297bf1a340f1be8a2ed51f0b",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-categorical",
+      "scope": "gnn-software"
+    },
+    {
+      "baseline": "3b9d444208a821f37c478daa984749162650d96b",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-connector",
+      "scope": "gnn-software"
+    },
+    {
+      "baseline": "af51dfa6cca8821e091889d382dce1da372a81fc",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-ants",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "e4eeaabf5c07cb391ce03b86185a73ed891fb7c8",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-astronomy",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "ff1523af155ee33794ff4730b8d67df30d98e027",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-bees",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "c70134cbc6a96ffe589d73b9cf836649cde29ddb",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-case-law",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "c567d0aaf072f71cf97bd626e712331e99391a2e",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-causal-discovery",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "430ea8e2cfe0cd78047dea37b2a3c6d30312b943",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-music",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "9221c3d122806c90cabafff5c3cab18c668ad958",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-proof-repair",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "ded6b76957b064b9ae9ad01b2f671fef8a918e39",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-replication-design",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "0c6ffd1e4c25c9ec3cf992f673231797f613b7b1",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-supply-chains",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "9832567895ea841287c64e6b9beb00646ea10152",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-transit",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "608c50a666624be240fec8103fddaab24acccf08",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-execute",
+      "scope": "gnn-software"
+    },
+    {
+      "baseline": "59120b70bcdc0e76e3813995f4d93d1729eaa0f5",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-models",
+      "scope": "gnn-software"
+    },
+    {
+      "baseline": "7dd0dd1ece331c7495cbb7e1d6000bf62811890a",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-orchestrate",
+      "scope": "gnn-software"
+    },
+    {
+      "baseline": "1cde2f2d6cdbfb6e7097d3abc32f4c557f66fbc1",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-research",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "a27e892b20171ad5fd4536e8130aea18f44d8db1",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-router",
+      "scope": "gnn-software"
+    },
+    {
+      "baseline": "8d447a151ebca5ba990b03776df02520d7c14d18",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-viz",
+      "scope": "gnn-software"
+    },
+    {
+      "baseline": "fe8085414ef5cad638d46a3897dfee1688de162f",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/institute_website",
+      "scope": "repository"
+    },
+    {
+      "baseline": "1d663f876bbde4b4451823c8540fb54b3792b71e",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/on_policy_distillation",
+      "scope": "repository"
+    },
+    {
+      "baseline": "a67b54905904f47acd6e9a998c6d77373150f111",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/policy_entanglement",
+      "scope": "repository"
+    },
+    {
+      "baseline": "34835a6772766eb9d89a8ecd5563555db777218a",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/pymcp",
+      "scope": "repository"
+    }
+  ]
+}

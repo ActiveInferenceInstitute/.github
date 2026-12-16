@@ -378,3 +378,7 @@ uv run python scripts/check_readiness.py \
 Other flags: `--tier` overrides classification, `--standard` selects an
 alternate catalogue, `--today YYYY-MM-DD` pins waiver expiry for deterministic
 tests, and `--root` sets where scope-relative paths resolve.
+
+## Publication
+
+[Calendar releases](calendar-versioning.md) documents the repository and package policy, the scoped public baselines and the local validator.
