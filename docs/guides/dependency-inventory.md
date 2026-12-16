@@ -35,7 +35,7 @@ downloaded distribution hashes.
 
 | Exit | Meaning | Next check |
 | --- | --- | --- |
-| 0 | At least one recognized file was present and every recognized file supplied records. | Review source categories, build inputs, target platforms and actual installed artifacts. |
+| 0 | At least one recognized file was present and every recognized file supplied records directly or through validated requirement includes. | Review source categories, build inputs, target platforms and actual installed artifacts. |
 | 2 | Invalid command line. | Correct the invocation. |
 | 3, incomplete | No recognized file, or an empty, non-regular, unsupported or undecodable input. | Review the affected paths and obtain native manifests or build evidence. |
 | 3, unavailable | The exact commit or one of its objects could not be read. | In a partial clone materialize the required objects using the owning repository's normal Git procedure and rerun. |
@@ -56,7 +56,7 @@ is unchanged. A record hash is not a wheel checksum.
 | [Cargo.lock](https://doc.rust-lang.org/cargo/guide/cargo-toml-vs-cargo-lock.html) | Crate source, version and complete Git revision where present | Features and build targets still select the installed graph. |
 | lake-manifest.json | Git revision or local path classification | A revision does not establish successful compilation. |
 | bun.lock | Text version 2, config version 1, JSON with optional trailing commas. Each package uses a four-field registry tuple with an exact version, empty location, metadata object and SHA-512 integrity string. | The record and location are hashed separately. A digest in the lock cannot attest to downloaded bytes. Other tuples invalidate the file. |
-| [Python requirements and constraints](#check-named-python-build-and-runtime-profiles) | Numeric equality pins, optional local suffixes and optional SHA-256 lists | A range, marker, include, direct URL or unsupported expression withholds all records in that file. |
+| [Python requirements and constraints](#check-named-python-build-and-runtime-profiles) | Numeric equality pins, optional local suffixes and SHA-256 lists. Requirements also support the exact Git references and sibling files below. | A range, marker, other URL or unresolved include withholds all records in that file. |
 
 Binary bun.lockb, Yarn, Poetry, pnpm, PDM, Bundler, Go sum and Composer lock inputs are flagged without
 interpreting their package graphs. The exact filename list lives in the script. The scan
@@ -87,17 +87,42 @@ a separate record even if the requirement says `sample>=1`. The requirement
 still reports an unsupported line and the command exits 3. Identical pins
 in the two kinds have distinct record digests. File names are a convention.
 Check the installer invocation to establish actual use, then inspect its
-resolved environment. The scanner does not follow includes or determine
-which profiles ship.
+resolved environment. The scanner cannot determine which profiles ship.
 
-A supported entry has one numeric equality pin such as `sample==1.0+cpu`.
-If an entry has a hash, every entry in that file must carry one or more
+A numeric entry has one equality pin such as `sample==1.0+cpu`.
+If an entry has a hash, every entry in the connected install profile must carry one or more
 `--hash=sha256:` values with 64 lowercase hexadecimal digits each. Hashes can
 share the pin line or follow a space and a line continuation backslash.
 The ordered digests appear in `artifact_sha256` and contribute to
 `record_sha256`. Compare the selected artifact bytes against a listed digest
 and retain the install record for the intended platform. Parsing this list
 alone cannot establish which distribution the installer selected.
+
+### Trace a requirement through the committed tree
+
+The [ontology GNN profile](https://github.com/ActiveInferenceInstitute/Active_Inference_Ontology/blob/4891a2110c355c7581cf171f9724423d4bf561fc/requirements-gnn.txt)
+includes the adjacent CI profile. The scanner accepts `-r requirements-ci.txt`
+or `--requirement requirements-ci.txt` when the target is a recognized regular
+requirement file in the same Git directory. Each `includes` entry records the
+line, repository-relative file and blob. Follow those edges to read the included
+records. Each file owns its direct rows, so an include-only file can have
+`status: parsed` with an empty `records` array. Shared children stay separate.
+
+A missing, empty or unsupported child, a cycle or a mixture of hashed and
+unhashed requirements withholds the affected profile and its dependents.
+Unrelated profiles keep their results. The checker never opens an include
+from the working directory, follows a symlink or downloads a file. Constraints,
+parent traversals, subdirectory paths and remote includes remain unsupported
+as include targets.
+
+The [categorical model source profile](https://github.com/ActiveInferenceInstitute/gnn-categorical/blob/5c6cf02d05d0c9b1297bf1a340f1be8a2ed51f0b/requirements-source-pins.txt)
+uses named Git requirements. The accepted form is `name @ git+https://github.com/owner/repo.git@COMMIT`,
+with a full nonzero 40-character lowercase hexadecimal commit. The record
+preserves the name, `source` of `git` and revision. The version is null.
+The locator contributes to the record digest and stays out of the output.
+The scanner rejects credentials, queries, fragments, mutable references and
+markers. It makes no network requests and cannot establish whether the
+revision exists or which distribution it builds.
 
 ### Locate incomplete inputs
 
