@@ -228,8 +228,13 @@ uv run --frozen python scripts/check_document_links.py \
 ```
 
 Both reports record the same resolved commit. The tracked check uses Git
-objects even if a local build has populated ignored directories. The staged
-check resolves paths inside the supplied edition. A missing path or a
+objects even if a local build has populated ignored directories. The checker
+ignores inherited Git environment variables and local replacement refs. This
+also applies to receipt inputs. Make the selected commit and its objects
+available locally first. Like the dependency inventory, this check requires
+Git with `--no-lazy-fetch` support.
+
+The staged check resolves paths inside the supplied edition. A missing path or a
 disallowed repository in either report fails the command. Keep both reports
 so that a repair to a public link cannot conceal a missing figure.
 
@@ -306,7 +311,14 @@ the receipt produces an `unlisted` finding. Without a receipt the checker
 cannot detect a chapter that the renderer omitted entirely unless a checked
 link refers to it. Retain the native route or publication manifest.
 
-Match the exact directory names and case in the edition. Discovery refuses a stage
+Match each path component exactly, including capitalization, in selected
+pages, relative links and receipt artifact names. An edition containing
+`Chapter/Plot 1.svg` can use `Chapter/Plot%201.svg`. A link to
+`chapter/Plot%201.svg` fails even on a case-insensitive build host. Check the
+spelling in the renderer and the file list before publishing to a host that
+distinguishes case.
+
+Discovery refuses a stage
 that contains the source repository, empty selections, unreadable directories,
 symlinks and special files in selected subtrees. Use the native checker
 for sites that rely on these features, site-root URLs or custom routing.

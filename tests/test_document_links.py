@@ -647,3 +647,102 @@ def test_discovery_refuses_symlinks_and_requires_a_separate_edition(
         link.symlink_to(target)
         invoke(repo, 2, *args, "--stage", str(stage), "--renderer", "build")
         link.unlink()
+
+
+def test_named_repository_ignores_enclosing_git_environment(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expected = invoke(repo, 1, "docs/guide.md")
+    other = tmp_path / "other"
+    git(repo, "clone", "-q", "--no-local", str(repo), str(other))
+    git(
+        other,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.org",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "other source",
+    )
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(other))
+    assert invoke(repo, 1, "docs/guide.md") == expected
+
+
+def test_paired_edition_uses_original_commit_even_with_local_replacements(
+    repo: Path, tmp_path: Path
+) -> None:
+    stage = tmp_path / "edition"
+    receipt = write_receipt(repo, stage)
+    original = git(repo, "rev-parse", "HEAD")
+    args = (
+        "--commit",
+        original,
+        "--stage",
+        str(stage),
+        "--renderer",
+        "build",
+        "--render-receipt",
+        str(receipt),
+        "--paired-guide",
+        "docs/guide.md",
+        "index.html",
+    )
+    expected = invoke(repo, 1, *args)
+    assert expected["tracked"]["missing"] and not expected["staged"]["receipt"]["findings"]
+    (repo / "docs/model (A).md").write_text("different input")
+    git(repo, "add", "-f", "docs/model (A).md", "output/table.csv")
+    git(
+        repo,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.org",
+        "commit",
+        "-qm",
+        "alternate model and table",
+    )
+    git(repo, "replace", original, "HEAD")
+    assert invoke(repo, 1, *args) == expected
+
+
+def test_stage_checks_decoded_case_in_every_path_component(repo: Path, tmp_path: Path) -> None:
+    stage = tmp_path / "edition"
+    chapter = stage / "Chapter"
+    chapter.mkdir(parents=True)
+    (chapter / "Plot 1.svg").write_text("<svg/>")
+    (stage / "index.html").write_text(
+        '<a href="Chapter/">links</a><img src="Chapter/Plot%201.svg">'
+        '<a href="chapter/">wrong</a><img src="chapter/Plot%201.svg">'
+        '<img src="Chapter/%70lot%201.svg">'
+    )
+    args = ("--stage", str(stage), "--renderer", "build")
+    report = invoke(repo, 1, *args, "--stage-root", ".")
+    assert report["missing"] == [
+        {"page": "index.html", "target": name}
+        for name in ("chapter/", "chapter/Plot%201.svg", "Chapter/%70lot%201.svg")
+    ]
+    assert set(report["sha256"]) == {"index.html", "Chapter/Plot 1.svg"}
+    invoke(repo, 2, *args, "Index.html")
+
+
+def test_unlinked_receipt_member_needs_exact_spelling(repo: Path, tmp_path: Path) -> None:
+    stage = tmp_path / "edition"
+    receipt = write_receipt(repo, stage)
+    data = json.loads(receipt.read_bytes())
+    data["artifacts"]["Paper.pdf"] = data["artifacts"].pop("paper.pdf")
+    receipt.write_text(json.dumps(data))
+    report = invoke(
+        repo,
+        1,
+        "--stage",
+        str(stage),
+        "--renderer",
+        "build",
+        "--render-receipt",
+        str(receipt),
+        "index.html",
+    )
+    assert report["receipt"]["findings"] == [{"kind": "artifact", "path": "Paper.pdf"}]
