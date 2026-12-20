@@ -1212,7 +1212,9 @@ def test_github_api_with_fake_client(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_determinism_two_json_runs_are_byte_identical(tmp_path: Path) -> None:
+def test_determinism_two_json_runs_are_byte_identical(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     standard = _write_standard(
         tmp_path,
         [
@@ -1227,9 +1229,8 @@ def test_determinism_two_json_runs_are_byte_identical(tmp_path: Path) -> None:
     first = _run_cli(
         "--all", "--scope", scope, "--root", tmp_path, "--standard", standard, "--json"
     )
-    second = _run_cli(
-        "--all", "--scope", scope, "--root", tmp_path, "--standard", standard, "--json"
-    )
+    monkeypatch.chdir(tmp_path)
+    second = _run_cli("--all", "--scope", scope, "--standard", standard, "--json")
     assert first.returncode == 0, first.stderr
     assert second.returncode == 0, second.stderr
     assert first.stdout == second.stdout
