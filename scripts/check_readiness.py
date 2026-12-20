@@ -21,7 +21,7 @@ Exit codes (``--check`` only; without it the run is a report):
 
 Determinism contract: two ``--json`` runs on one commit are byte-identical.
 Output uses sorted keys, repository-relative paths, no wall-clock timestamps, no
-run identifiers and no absolute vault paths.
+run identifiers and no absolute checkout paths.
 """
 
 from __future__ import annotations
@@ -1709,8 +1709,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scope", help="scope TSV for --all")
     parser.add_argument(
         "--root",
-        default="/Volumes/GitVault",
-        help="root that scope rel paths resolve against (default: /Volumes/GitVault)",
+        default=".",
+        help="root that scope rel paths resolve against (default: current directory)",
     )
     parser.add_argument(
         "--standard",

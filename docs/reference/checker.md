@@ -34,7 +34,7 @@ authentication to read the configured endpoints.
 | `--path PATH` | the working copy to measure; required with `--repo` |
 | `--all` | evaluate every scope row; requires `--scope` |
 | `--scope PATH` | the scope TSV (`repo<TAB>rel`) used by `--all` |
-| `--root PATH` | checkout root for `--all`; pass the root for your scope table. The CLI defaults to `/Volumes/GitVault` when omitted. |
+| `--root PATH` | checkout root for `--all`; pass the root for your scope table. The default is the current directory. |
 | `--standard PATH` | alternate catalogue; defaults to the in-repository `standards/tiers.yaml` |
 | `--tier TIER` | override the tier for a single-repository run |
 | `--json` | emit deterministic JSON instead of the human report |
