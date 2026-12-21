@@ -45,12 +45,19 @@ class Assets(HTMLParser):
         self.links.extend(v for k, v in attrs if k in {"href", "src"} and v)
 
 
-def links(page: str, source: str) -> Iterator[str]:
+def links(page: str, source: str, *, bare_urls: bool = False) -> Iterator[str]:
     html = Assets()
     if page.lower().endswith((".html", ".htm")):
         html.feed(source)
     elif page.lower().endswith((".md", ".markdown")):
-        for block in MarkdownIt("commonmark").enable("table").parse(source):
+        parser = MarkdownIt("commonmark", {"linkify": bare_urls}).enable("table")
+        if bare_urls:
+            if parser.linkify is None:
+                raise ValueError("Repository policy requires markdown-it-py[linkify]")
+            # Preserve Markdown syntax and code examples. Do not guess links from filenames.
+            parser.linkify.set({"fuzzy_link": False, "fuzzy_email": False})
+            parser.enable("linkify")
+        for block in parser.parse(source):
             for token in block.children or [block]:
                 if token.type in {"html_inline", "html_block"}:
                     html.feed(token.content)
@@ -184,8 +191,8 @@ def check(
         stage = stage.resolve(strict=True)
         if not stage.is_dir():
             raise ValueError("Expected a staging directory")
-        if stage_roots and repo.resolve().is_relative_to(stage):
-            raise ValueError("Stage discovery requires a separate edition directory")
+        if repo.resolve().is_relative_to(stage):
+            raise ValueError("The edition directory cannot contain the source checkout")
         for name in sorted(set(stage_roots)):
             pages.extend(staged_pages(stage, name))
     else:
@@ -227,7 +234,7 @@ def check(
         else:
             data = git(repo, "cat-file", "blob", f"{commit}:{page}")
         digests[page] = hashlib.sha256(data).hexdigest()
-        for target in links(page, data.decode("utf-8")):
+        for target in links(page, data.decode("utf-8"), bare_urls=bool(disallowed)):
             if disallowed and github_repository(target) in disallowed:
                 violations[page] = violations.get(page, 0) + 1
             url = urlsplit(target)
@@ -308,7 +315,7 @@ def main() -> int:
         action="append",
         default=[],
         metavar="OWNER/REPO",
-        help="Count links to this repository by page without logging its name",
+        help="Count links, including bare Markdown URLs, without logging the repository name",
     )
     parser.add_argument(
         "--paired-public-guides",
@@ -330,7 +337,7 @@ def main() -> int:
             raise ValueError("--guide-root needs --public-guides or --paired-public-guides")
         if args.public_guides and (args.stage or args.pages):
             raise ValueError("--public-guides selects tracked pages only, without page arguments")
-        if paired and (not args.stage or args.stage.resolve() == args.repo.resolve()):
+        if paired and not args.stage:
             raise ValueError("Paired guide checks require a separate staging directory")
         result = check(
             args.repo,

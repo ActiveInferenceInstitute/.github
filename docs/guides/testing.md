@@ -166,10 +166,14 @@ staged check below. An empty selection is an input error. Use
 
 For a known inaccessible GitHub project, add `--deny-github-repo OWNER/REPO`
 once per excluded project. Keep the policy inputs outside public reports.
-The checker counts explicit GitHub and raw file links by referring page under
-`disallowed`, without copying excluded names or URLs into that field. This
-is a local comparison. Verify anonymous access to replacement destinations
-independently and repair generated guides in their producer.
+The checker counts GitHub and raw file links by referring page under
+`disallowed`, without copying excluded names or URLs into that field.
+The policy also checks full URLs such as `https://github.com/OWNER/REPO`
+in ordinary Markdown paragraphs and table cells. Put literal examples in
+code spans or fenced blocks. Plain repository names and link labels do not
+count as destinations. This is a local comparison. Verify anonymous access
+to replacement destinations independently and repair generated guides in
+their producer.
 
 For a rendered edition, run the project's own renderer in a clean checkout first. For example,
 if `make edition` produced `edition/index.html` and `edition/chapters/results.md`, record that
@@ -326,10 +330,37 @@ pages, relative links and receipt artifact names. An edition containing
 spelling in the renderer and the file list before publishing to a host that
 distinguishes case.
 
-Discovery refuses a stage
-that contains the source repository, empty selections, unreadable directories,
-symlinks and special files in selected subtrees. Use the native checker
-for sites that rely on these features, site-root URLs or custom routing.
+Set `--stage` to the root of the edition. The checker rejects the source
+checkout and its ancestors, including when you name individual pages.
+Otherwise a relative link could reach a source file omitted from the bundle.
+A dedicated output directory inside the checkout is valid. Discovery also
+refuses empty selections, unreadable directories, symlinks and special files
+in selected subtrees. Use the native checker for sites that rely on these
+features, site-root URLs or custom routing.
+
+### Check the published course as an example
+
+The [course reading guide](https://github.com/ActiveInferenceInstitute/Step_By_Step_Active_Inference/blob/b82d886a0d088e133f7e746c5c7552edc4da8452/manuscript/00_reading_guide.md)
+uses a trace from the delivered edition. In the
+[v1.0.0 release](https://github.com/ActiveInferenceInstitute/Step_By_Step_Active_Inference/releases/tag/v1.0.0),
+`web/manuscript__00_reading_guide.html` links to
+`../traces/explore-averse.jsonl`. Set `project` to the course repository
+and `edition` to the extracted `step-by-step-gnn` directory from the release
+ZIP. Verify the ZIP digest, the source and file hashes in `artifacts.json`
+and the renderer and output hashes in `render.json` first. Keep those native
+records alongside the link report.
+
+```bash
+uv run --frozen python scripts/check_document_links.py \
+  --repo "$project" --commit b82d886a0d088e133f7e746c5c7552edc4da8452 \
+  --paired-public-guides --stage "$edition" --stage-root web \
+  --renderer 'Course v1.0.0 release, docxology/template@ea8d0d47339fdc59b9447a5331569fa91a90426b'
+```
+
+The release has five tracked guides with 25 relative paths and 20 rendered
+HTML pages with 928 relative paths. Removing just the named trace from a
+disposable copy produces 16 missing destinations in the rendered report.
+The tracked report stays unchanged.
 
 ### Check the edition against its build receipt
 
