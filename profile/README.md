@@ -93,6 +93,7 @@ flowchart LR
 | [ActiveInferenceCategoryTheory](https://github.com/ActiveInferenceInstitute/ActiveInferenceCategoryTheory) | Self-paced curriculum connecting Active Inference and category theory |
 | [ActiveInferenceImplementations](https://github.com/ActiveInferenceInstitute/ActiveInferenceImplementations) | Educational Jupyter notebooks on probabilistic and active inference |
 | [Active_Skillference](https://github.com/ActiveInferenceInstitute/Active_Skillference) | Micro-learning platform for Active Inference and the Free Energy Principle |
+| [aii-active-inference-skills](https://github.com/ActiveInferenceInstitute/aii-active-inference-skills) | Installable library of public Active Inference workflows for agent projects, with an offline catalog |
 
 ## Software and libraries
 
@@ -121,6 +122,9 @@ flowchart LR
 | [fep_formal](https://github.com/ActiveInferenceInstitute/fep_formal) | Lean statements, assumptions, verification records and numerical examples for the Free Energy Principle |
 | [active_inference_language_model](https://github.com/ActiveInferenceInstitute/active_inference_language_model) | AILM: a fully explicit discrete language stack in pymdp |
 | [active_inference_battleship](https://github.com/ActiveInferenceInstitute/active_inference_battleship) | GNN-based Active Inference for Battleship, with a playable dashboard |
+| [Active_Cardference](https://github.com/ActiveInferenceInstitute/Active_Cardference) | Card-game engine with GNN-specified Active Inference agents |
+| [Active_Chessference](https://github.com/ActiveInferenceInstitute/Active_Chessference) | GNN-specified Active Inference agents for games from Hexapawn to full-board chess |
+| [active-computeference](https://github.com/ActiveInferenceInstitute/active-computeference) | Executable GNN models and Bayesian inference across the computer stack |
 | [policy_entanglement](https://github.com/ActiveInferenceInstitute/policy_entanglement) | Mean-field deformation framework for multi-stream policy ensembles |
 | [on_policy_distillation](https://github.com/ActiveInferenceInstitute/on_policy_distillation) | On-policy distillation formalized as Active Inference |
 | [FEP_Evolution](https://github.com/ActiveInferenceInstitute/FEP_Evolution) | Recovering classical evolutionary ecology from generative models |
@@ -151,6 +155,8 @@ It follows a mathematical statement from its source to a numbered edition and ch
 | [act_inf_metaanalysis](https://github.com/ActiveInferenceInstitute/act_inf_metaanalysis) | Computational meta-analysis of the Active Inference literature |
 | [Research-Discovery-Engine](https://github.com/ActiveInferenceInstitute/Research-Discovery-Engine) | Prototypes for exploring scientific knowledge as structured data |
 | [ISSS](https://github.com/ActiveInferenceInstitute/ISSS) | Pipeline that discovers, downloads and archives documents |
+| [aii-evidence](https://github.com/ActiveInferenceInstitute/aii-evidence) | Offline index that finds the claims and figures to recheck when a result changes |
+| [FieldShifter](https://github.com/ActiveInferenceInstitute/FieldShifter) | Study of directed research transfer across 31 fields, with a public companion |
 
 ## Journal and publishing
 
@@ -194,7 +200,7 @@ See [SECURITY.md](https://github.com/ActiveInferenceInstitute/.github/blob/main/
 ## For agents and automated tools
 
 - Canonical site: <https://activeinference.institute/>. Organization site: <https://activeinference.org/>.
-- All repositories are listed above and are discoverable through the GitHub topic `active-inference` (<https://github.com/topics/active-inference>).
+- Selected repositories are listed above. Others are discoverable through the GitHub topic `active-inference` (<https://github.com/topics/active-inference>).
 - Open content is licensed CC BY 4.0 unless a repository states otherwise; code licenses (MIT, GPL) are stated in each repository's `LICENSE` and README.
 - Each repository's README is its source of truth; start there before reading code.
 - Security reports: see [SECURITY.md](https://github.com/ActiveInferenceInstitute/.github/blob/main/SECURITY.md). Contributing: see [CONTRIBUTING.md](https://github.com/ActiveInferenceInstitute/.github/blob/main/CONTRIBUTING.md).
