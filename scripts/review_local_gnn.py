@@ -1,4 +1,4 @@
-"""Compare local GNN logs, execution metadata and a captured status. Read only."""
+"""Compare local GNN logs, a run receipt and a captured status. Read only."""
 
 import argparse
 import hashlib
@@ -103,6 +103,7 @@ def source_agrees(
 
     if git("cat-file", "-t", head) != b"commit\n":
         raise ValueError
+    hashes["source_tree"] = git("rev-parse", f"{head}^{{tree}}").decode().strip()
     raw = blob(".github/gnn-pin.json" if repo == RABBIT else "gnn/upstream.json")
     hashes["pin_sha256"] = hashlib.sha256(raw).hexdigest()
     declared = record(raw)
@@ -121,6 +122,15 @@ def source_agrees(
             return False
         count = len(files)
         hashes["spec_count"] = count
+        # A matching count alone misses a stale pin after a model was renamed.
+        models = git("ls-tree", "--full-tree", "-rz", head, "--", "models")
+        tracked = {
+            entry.split(b"\t", 1)[1].decode()
+            for entry in models.split(b"\0")
+            if entry.startswith((b"100644 blob ", b"100755 blob ")) and entry.endswith(b".gnn.md")
+        }
+        if tracked != set(files):
+            return False
         expected = [
             f"pin: .github/gnn-pin.json -> {tag} @ {pin[:10]} (schema gnn-importer-pin/v1)",
             f"specs: {count}",
@@ -221,8 +231,68 @@ def execution_agrees(data: bytes, repo: str, head: str) -> bool:
     )
 
 
+def rabbit_agrees(data: bytes, head: str, pin: str, count: int, hashes: dict[str, Any]) -> bool:
+    """Check Rabbit's native gnn-result.json against independent Git and pytest inputs."""
+    result = record(data)
+    return (
+        result["source_head"] == head
+        and result["parser_head"] == pin
+        and result["pin_sha256"] == hashes["pin_sha256"]
+        and result["report_sha256"] == hashes["junit_sha256"]
+        and type(result["specifications"]) is int
+        and result["specifications"] == hashes.get("spec_count")
+        and type(result["tests"]) is int
+        and result["tests"] == count
+        and zero(result["skipped"])
+    )
+
+
+def skillference_agrees(
+    data: bytes, head: str, pin: str, count: int, hashes: dict[str, Any], log: bytes
+) -> bool:
+    """Reconcile the focused arm and its stale control, without certifying other gates."""
+    result = record(data)
+    if result.get("schema") != "skillference-local-gate-receipt/v1":
+        raise ValueError
+    suite = result["focused"]
+    control = result["stale_control"]
+    commands = result["clean_commands"]
+    if not isinstance(commands, list):
+        raise TypeError
+    focused = [row for row in commands if row["label"] == "focused"]
+    stale = [row for row in commands if row["label"] == "stale"]
+    validator, _ = json.JSONDecoder(object_pairs_hook=unique, parse_constant=invalid).raw_decode(
+        log.decode().strip()
+    )
+    return (
+        result["repository"] == SKILLS
+        and result["head"] == head
+        and result["tree"] == hashes["source_tree"]
+        and result["context"] == CONTEXT
+        and result["source_unchanged"] is True
+        and result["parser_unchanged"] is True
+        and json.dumps(result["validator"], sort_keys=True) == json.dumps(validator, sort_keys=True)
+        and len(validator["checks"]) == 6
+        and suite["report_sha256"] == hashes["junit_sha256"]
+        and all(type(suite[k]) is int and suite[k] == count for k in ("collected", "passed"))
+        and all(zero(suite[k]) for k in ("skipped", "errors", "failures"))
+        and len(focused) == 1
+        and focused[0]["command"] == "./gates.sh gnn"
+        and zero(focused[0]["exit"])
+        and focused[0]["log_sha256"] == hashlib.sha256(log).hexdigest()
+        and len(stale) == 1
+        and re.fullmatch("[a-f0-9]{40}", control["revision"]) is not None
+        and control["revision"] not in (pin, "0" * 40)
+        and type(control["expected_exit"]) is int
+        and type(stale[0]["exit"]) is int
+        and stale[0]["exit"] == control["expected_exit"] == 1
+    )
+
+
 def review(args: argparse.Namespace) -> dict[str, Any]:
     if not all(re.fullmatch("[a-f0-9]{40}", s) for s in (args.head, args.pin)):
+        raise ValueError
+    if args.native_receipt is not None and (args.source is None or args.junit is None):
         raise ValueError
     missing = []
     mismatches = []
@@ -240,14 +310,30 @@ def review(args: argparse.Namespace) -> dict[str, Any]:
         extra["junit_sha256"] = hashlib.sha256(xml).hexdigest()
         if not junit_agrees(xml, args.repository, count):
             mismatches.append("junit")
-    digest = None
-    if args.execution is None:
-        missing.append("execution")
-    else:
+    digest = description = None
+    if args.native_receipt is not None:
+        raw = read(args.native_receipt)
+        result_digest = hashlib.sha256(raw).hexdigest()
+        extra["native_receipt_sha256"] = result_digest
+        if args.repository == RABBIT:
+            description = "Pinned GNN checks passed. Local receipt SHA-256 " + result_digest[:16]
+            agrees = rabbit_agrees(raw, args.head, args.pin, count, extra)
+        else:
+            description = (
+                f"Pinned GNN validated. {count} tests passed, 0 skipped. "
+                f"Native receipt SHA-256 {result_digest}"
+            )
+            agrees = skillference_agrees(raw, args.head, args.pin, count, extra, log)
+        if not agrees:
+            mismatches.append("native_receipt")
+    elif args.execution is not None:
         raw = read(args.execution)
         digest = hashlib.sha256(raw).hexdigest()
+        description = "Local pinned GNN checks passed. Receipt SHA-256 " + digest[:16]
         if not execution_agrees(raw, args.repository, args.head):
             mismatches.append("execution")
+    else:
+        missing.append("execution")
     status_digest = None
     if args.status is None:
         missing.append("status")
@@ -265,9 +351,7 @@ def review(args: argparse.Namespace) -> dict[str, Any]:
         elif not local:
             missing.append("status")
         elif local[0]["state"] != "success" or (
-            digest is not None
-            and local[0]["description"]
-            != "Local pinned GNN checks passed. Receipt SHA-256 " + digest[:16]
+            description is not None and local[0]["description"] != description
         ):
             mismatches.append("status")
     return {
@@ -294,7 +378,13 @@ def main() -> int:
     parser.add_argument("--log", required=True, type=Path, help="combined output of the GNN arm")
     parser.add_argument("--source", type=Path, help="local Git repository containing the PR commit")
     parser.add_argument("--junit", type=Path, help="optional pytest XML for this parser suite")
-    parser.add_argument("--execution", type=Path, help="governed exit.json from the same run")
+    receipts = parser.add_mutually_exclusive_group()
+    receipts.add_argument("--execution", type=Path, help="legacy governed exit.json")
+    receipts.add_argument(
+        "--native-receipt",
+        type=Path,
+        help="original project receipt (requires --source and --junit)",
+    )
     parser.add_argument("--status", type=Path, help="captured GitHub combined commit status")
     args = parser.parse_args()
     try:
