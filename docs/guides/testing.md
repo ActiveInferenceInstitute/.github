@@ -29,13 +29,20 @@ Run the read-only check with the existing GitHub CLI login when you need to esta
 native Dependabot and code-scanning alerts are observable across active public repositories.
 
 ```bash
-uv run --frozen python scripts/audit_alert_access.py > native-alert-access.json
+audit_dir=$(mktemp -d)
+uv run --frozen python scripts/audit_alert_access.py > "$audit_dir/native-alert-access.json"
 ```
 
-The receipt records the UTC observation date, repository, default branch, scanner, HTTP status,
-and whether a successful response contained an open alert. It discards finding payloads and
-excludes private and archived repositories. An HTTP 403 or unreadable response is `unavailable`.
-An observed empty response is `no_open_alerts`.
+Keep the file outside the checkout in a private directory. The receipt records the UTC date,
+repository, default branch, scanner, HTTP status and whether the response contained an open
+alert. The collector excludes private and archived repositories. It selects the default
+branch for code scanning. The Dependabot query covers the repository.
+
+The collector makes one request per scanner and repository with at most two requests in
+flight. The GitHub CLI reduces a page of at most one open record to a count. The same
+response supplies the HTTP status. Only a successful HTTP 200 with an empty array means
+`no_open_alerts`. A denied request, a failed command, an unexpected record state or an
+unreadable response gives `unavailable`. HTTP status 0 means no usable status was received.
 
 Exit 0 means every scoped endpoint was observable, even when open alerts exist. Exit 3 means the
 scope or one or more endpoints could not be observed. This check does not change permissions,
@@ -44,13 +51,14 @@ is tracked in [the native-alert inventory issue](https://github.com/ActiveInfere
 
 ### Compare visibility before interpreting the counts
 
-Save each observation separately and supply them in collection order. The receipt stores
+Save each observation separately. Set `before` and `after` to the two private file paths
+in collection order. The receipt stores
 only the UTC date, so observations from the same day need an external ordering record.
 A nonzero collection exit may still supply usable rows. Compare the two saved receipts
 offline with [the comparison command](../../scripts/compare_alert_access.py).
 
 ```bash
-uv run --frozen python scripts/compare_alert_access.py before.json after.json
+uv run --frozen python scripts/compare_alert_access.py "$before" "$after"
 ```
 
 Each scanner has seven counts for repositories observed on the same default branch.
