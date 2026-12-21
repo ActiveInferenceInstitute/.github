@@ -146,6 +146,7 @@ def test_failed_discovery_is_not_a_departure(
         "bool",
         "payload",
         "organization",
+        "path-segment",
         "state",
         "code",
         "status",
@@ -165,6 +166,9 @@ def test_contradictions(
     match defect:
         case "duplicate":
             rows.append(rows[0])
+        case "path-segment":
+            for row in rows:
+                row["repository"] = "ActiveInferenceInstitute/.."
         case "reversed":
             b["observed_on"] = "2026-12-11"
         case "date":

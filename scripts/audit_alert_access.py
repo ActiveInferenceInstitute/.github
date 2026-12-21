@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+import re
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -11,9 +13,13 @@ from itertools import count
 from urllib.parse import urlencode
 
 from audit_required_contexts import ORG, AuditError, gh_json
-from check_readiness import GhCliClient, GithubClient
 
 SCANNERS = ("dependabot", "code-scanning")
+# Reduce the single requested page inside gh. Never print or store finding details.
+PRESENCE = (
+    'if type == "array" and length <= 1 and all(.[]; type == "object" and .state == "open") '
+    "then length else -1 end"
+)
 
 
 @dataclass(frozen=True)
@@ -31,6 +37,20 @@ class Observation:
     state: str
 
 
+def repository_identity(name: object, branch: object) -> Repository | None:
+    """Use the same repository and branch contract for discovery and offline readback."""
+    if (
+        not isinstance(name, str)
+        or not re.fullmatch(re.escape(ORG) + r"/[a-zA-Z0-9_.-]+", name, re.ASCII | re.IGNORECASE)
+        or name.split("/")[1] in (".", "..")
+        or not isinstance(branch, str)
+        or not branch
+        or any(c.isspace() for c in branch)
+    ):
+        return None
+    return Repository(name, branch)
+
+
 def repositories() -> list[Repository]:
     active: dict[str, Repository] = {}
     for page in count(1):
@@ -46,18 +66,12 @@ def repositories() -> list[Repository]:
                 raise AuditError("missing repository archive state")
             if row["archived"]:
                 continue
-            name, branch = row.get("full_name"), row.get("default_branch")
-            if (
-                not isinstance(name, str)
-                or "/" not in name
-                or name.split("/", 1)[0].casefold() != ORG.casefold()
-                or not isinstance(branch, str)
-                or not branch
-            ):
+            repo = repository_identity(row.get("full_name"), row.get("default_branch"))
+            if repo is None:
                 raise AuditError("missing repository or default branch identity")
-            if name.casefold() in active:
+            if repo.name.casefold() in active:
                 raise AuditError("repository listing repeated an active repository")
-            active[name.casefold()] = Repository(name, branch)
+            active[repo.name.casefold()] = repo
         if len(rows) < 100:
             break
     if not active:
@@ -65,21 +79,28 @@ def repositories() -> list[Repository]:
     return [active[key] for key in sorted(active)]
 
 
-def observe(repo: Repository, scanner: str, client: GithubClient) -> Observation:
+def observe(repo: Repository, scanner: str) -> Observation:
     query = {"state": "open", "per_page": "1"}
     if scanner == "code-scanning":
         query["ref"] = f"refs/heads/{repo.branch}"
     endpoint = f"repos/{repo.name}/{scanner}/alerts?{urlencode(query)}"
-    status = client.get(endpoint)
+    try:
+        response = subprocess.run(
+            ["gh", "api", "--include", endpoint, "--jq", PRESENCE],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=30,
+        )
+    except OSError, subprocess.SubprocessError:
+        return Observation(repo.name, repo.branch, scanner, 0, "unavailable")
+    headers, separator, body = response.stdout.replace(b"\r\n", b"\n").partition(b"\n\n")
+    match = re.match(rb"HTTP/\S+ ([1-5]\d\d)(?:\s|$)", headers)
+    status = int(match[1]) if match else 0
     state = "unavailable"
-    if status == 200:
-        try:
-            rows = gh_json(endpoint, timeout=30)
-        except AuditError:
-            pass
-        else:
-            if isinstance(rows, list) and len(rows) <= 1 and all(isinstance(r, dict) for r in rows):
-                state = "has_open_alerts" if rows else "no_open_alerts"
+    if status == 200 and separator and response.returncode == 0:
+        states = {b"0": "no_open_alerts", b"1": "has_open_alerts"}
+        state = states.get(body.strip(), "unavailable")
     return Observation(repo.name, repo.branch, scanner, status, state)
 
 
@@ -97,10 +118,9 @@ def main() -> int:
         print(json.dumps(report, indent=2))
         return 3
 
-    client = GhCliClient()
     checks = [(repo, scanner) for repo in scope for scanner in SCANNERS]
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        observations = list(pool.map(lambda item: observe(item[0], item[1], client), checks))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        observations = list(pool.map(lambda item: observe(*item), checks))
     unavailable = sum(row.state == "unavailable" for row in observations)
     report.update(
         status="incomplete" if unavailable else "observed",
