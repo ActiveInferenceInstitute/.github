@@ -172,6 +172,29 @@ def test_repository_policy_matches_links_not_prose_or_prefixes(repo: Path) -> No
     invoke(repo, 2, "--deny-github-repo", "missing-owner", "README.md")
 
 
+def test_public_policy_catches_bare_urls_without_counting_examples_or_labels(repo: Path) -> None:
+    page = repo / "README.md"
+    page.write_text(
+        "See https://github.com/Example/Restricted.\n\n"
+        "| Source | Reader |\n| --- | --- |\n"
+        "| https://raw.githubusercontent.com/example/restricted/main/README.md | Public |\n\n"
+        "`https://github.com/example/restricted`\n\n"
+        "~~~md\nhttps://github.com/example/restricted\n~~~\n\n"
+        "[https://github.com/example/restricted](https://example.org/guide)\n"
+        '<a href="https://example.org/guide">https://github.com/example/restricted</a>\n'
+        "https://github.com/example/restricted-public\n"
+        "Identifier Example/Restricted and domain text github.com/example/restricted\n"
+        "[Local page](docs/guide.md)\n"
+    )
+    git(repo, "add", "README.md")
+    git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "links")
+    page.write_text("Uncommitted correction")
+    report = invoke(repo, 1, "--deny-github-repo", "example/restricted", "README.md")
+    assert report["disallowed"] == [{"page": "README.md", "occurrences": 2}]
+    assert report["checked"] == 1 and not report["missing"]
+    assert "restricted" not in json.dumps(report)
+
+
 def test_public_selection_requires_a_tracked_guide(repo: Path) -> None:
     git(repo, "rm", "-r", "docs")
     git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "empty")
@@ -228,6 +251,23 @@ def test_pair_needs_distinct_stage_and_explicit_guides(repo: Path, tmp_path: Pat
     invoke(repo, 2, *args)
     invoke(repo, 2, "--stage", str(repo), "--renderer", "make", *args)
     invoke(repo, 2, "--stage", str(tmp_path), "--renderer", "make", "--public-guides", *args)
+
+
+@pytest.mark.parametrize("paired", [True, False])
+def test_explicit_stage_cannot_borrow_a_target_from_the_checkout(
+    repo: Path, tmp_path: Path, paired: bool
+) -> None:
+    edition = tmp_path / "edition"
+    edition.mkdir()
+    (edition / "chapter.md").write_text("[data](../project/output/table.csv)")
+    args = ["--renderer", "make"]
+    if paired:
+        args.extend(["--paired-guide", "docs/model (A).md"])
+    invoke(repo, 2, *args, "--stage", str(tmp_path), "edition/chapter.md")
+    invoke(repo, 2, *args, "--stage", str(repo), "docs/guide.md")
+    result = invoke(repo, 1, *args, "--stage", str(edition), "chapter.md")
+    stage = result["staged"] if paired else result
+    assert stage["missing"] == [{"page": "chapter.md", "target": "../project/output/table.csv"}]
 
 
 def test_pair_applies_policy_to_both_sides(repo: Path, tmp_path: Path) -> None:
