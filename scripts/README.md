@@ -45,4 +45,5 @@ Hosted required-context naming still depends on the canary and adoption contract
 
 For [native scanner coverage](../docs/guides/testing.md#native-alert-access-receipt),
 use [the read-only collector](audit_alert_access.py) and
-[the offline comparison](compare_alert_access.py). Keep individual receipts local.
+[the offline comparison](compare_alert_access.py). Each observation takes its HTTP
+status and presence count from one response. Keep individual receipts private.

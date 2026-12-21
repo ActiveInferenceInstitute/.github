@@ -3,14 +3,13 @@
 
 import argparse
 import json
-import re
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
 
-from audit_alert_access import ORG, SCANNERS
+from audit_alert_access import ORG, SCANNERS, repository_identity
 
 SCHEMA = "aii-alert-access-comparison/v1"
 OPEN, EMPTY, UNKNOWN = "has_open_alerts", "no_open_alerts", "unavailable"
@@ -68,13 +67,7 @@ def read(path: Path) -> Receipt:
         name, branch, scanner = row["repository"], row["branch"], row["scanner"]
         state, status = row["state"], row["http_status"]
         if (
-            not isinstance(name, str)
-            or not re.fullmatch(
-                re.escape(ORG) + r"/[a-zA-Z0-9_.-]+", name, re.ASCII | re.IGNORECASE
-            )
-            or not isinstance(branch, str)
-            or not branch.strip()
-            or any(c.isspace() for c in branch)
+            repository_identity(name, branch) is None
             or scanner not in SCANNERS
             or state not in (OPEN, EMPTY, UNKNOWN)
             or type(status) is not int
