@@ -72,7 +72,7 @@ uv run python scripts/check_ledger_boundary.py \
 
 ## Development
 
-Python 3.15, driven by `uv`; the toolchain is pinned by `uv.lock`. See
+Python 3.15, driven by `uv`, and Git 2.48 or newer; `uv.lock` pins the Python toolchain. See
 [docs/guides/testing.md](docs/guides/testing.md) for the full gate list.
 
 ```bash
