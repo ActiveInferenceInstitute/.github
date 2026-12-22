@@ -47,7 +47,8 @@ Two properties hold everywhere in this repository:
 
 ## Toolchain
 
-Python 3.15 driven by `uv`; `pytest`, `ruff`, `mypy` and `pyyaml` are declared in `pyproject.toml`
+Python 3.15 driven by `uv`, plus Git 2.48 or newer (several scripts pass `--no-lazy-fetch`,
+which older releases reject); `pytest`, `ruff`, `mypy` and `pyyaml` are declared in `pyproject.toml`
 and pinned by `uv.lock`. Workflows are linted with `actionlint` 1.7.12 and `shellcheck` 0.11.0,
 pinned in `mise.toml`. Run every Python command through `uv run` so it uses the locked versions, and
 the workflow linters through `mise exec --`; do not install tools globally.
