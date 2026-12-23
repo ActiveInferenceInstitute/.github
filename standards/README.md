@@ -279,6 +279,29 @@ org repository is exempt from `CORE-CI-ON`, but it is enforced by review
 `push` trigger would stay lint-clean and pass. Tightening it needs a separate
 criterion, adopted under the ratchet like any other.
 
+## A green gate must prove something
+
+The criteria above measure whether a gate is declared. They cannot see
+whether it proves anything, so three rules apply to every adoption:
+
+- **No silent optional-extra skips.** A suite that turns into
+  `pytest.skip`/`importorskip` when an optional dependency is missing must
+  carry a registered marker. The gate environment installs the extra, and a
+  required arm fails closed when the extra is absent instead of reporting a
+  skip as a pass. A run summary that says `N skipped` is not evidence for the
+  suite that skipped.
+- **The declared floor is the measured floor.** A coverage threshold in
+  `pyproject.toml` counts only when the command the gate runs passes `--cov`
+  and fails below it. A threshold that no gate command measures is not a gate.
+- **A required check enumerates every gate arm.** If the documentation lists
+  an arm (a render, a publication, a toolchain-dependent contract), the
+  required local check and CI run it; an arm that is documented but never
+  invoked is where unproven output hides.
+
+These are review rules, not criteria: a checker cannot distinguish a test
+that ran from one that skipped itself. The adoption tranche that promotes a
+criterion is also the point to check them.
+
 ## The ratchet
 
 A new criterion enters with `blocking: false`. It is promoted to
