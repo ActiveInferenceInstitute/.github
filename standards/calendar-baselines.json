@@ -1,5 +1,5 @@
 {
-  "observed": "2026-12-16",
+  "observed": "2026-12-23",
   "repositories": [
     {
       "baseline": "9a0a85a338f49ce1b40c472f5bce552655cfbba6",
@@ -314,6 +314,12 @@
       "scope": "manuscript"
     },
     {
+      "baseline": "6dada46b55bda60890d1fff686a7c864f513fb9b",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-auctions",
+      "scope": "manuscript"
+    },
+    {
       "baseline": "ff1523af155ee33794ff4730b8d67df30d98e027",
       "branch": "main",
       "repository": "ActiveInferenceInstitute/gnn-domain-bees",
@@ -332,9 +338,105 @@
       "scope": "manuscript"
     },
     {
+      "baseline": "039ba2ca7f1e1d98c699e5712a16f5dcc6ae2eef",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-community-energy",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "4ab49b97620c1ebcad6fc986e969d8739ee72fbc",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-consensus",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "ec09834a51684bc7fe1ff0d0a2b8b6347a94aad1",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-coupled-city",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "c00fa9c2189bed277255b7cb39db3d98af05cc05",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-culture",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "f5030d3d3849bc6258651fef0851d67856a125d0",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-fisheries",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "645a00032ee1e778af5a9bbabf7adc2eda8330a4",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-inscriptions",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "2bb626ea41d63ed9a37ab8660e4278e5a72cd3a9",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-irrigation",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "72bfc1648763d0d8c9e0abb377967aecf155c270",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-language",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "d5685730381e0d1a26a4d66ba1ef76b7dd002f7d",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-life-healthcare-record",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "ab4c46e714f72d361173baad2d7ab2080ff494bf",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-life-phenotype",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "27fba64a8ef52213517ccf629b8997cc74c4e289",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-maintenance",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "bae14a8fb42c7c7f0eb803c6220e48e62d9871da",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-manufacturing",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "367ebed2b11c700e2b9bd2de5da9b8bf8fd4cb24",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-maps",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "5e5c4aaffd54a1de15c6601ce83c05a9d6d36a11",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-migration",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "8aa86c9f32746d0ac1625b1a4156e0a3a51b2c9b",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-motor",
+      "scope": "manuscript"
+    },
+    {
       "baseline": "430ea8e2cfe0cd78047dea37b2a3c6d30312b943",
       "branch": "main",
       "repository": "ActiveInferenceInstitute/gnn-domain-music",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "c4bb7fb1ca233c4e31d9d10619e19281fc44aaaf",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-participatory-budgeting",
       "scope": "manuscript"
     },
     {
@@ -350,6 +452,12 @@
       "scope": "manuscript"
     },
     {
+      "baseline": "8d5b49d41683e265fa80dfb010cccd8c3d9736da",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-sport",
+      "scope": "manuscript"
+    },
+    {
       "baseline": "0c6ffd1e4c25c9ec3cf992f673231797f613b7b1",
       "branch": "main",
       "repository": "ActiveInferenceInstitute/gnn-domain-supply-chains",
@@ -362,10 +470,40 @@
       "scope": "manuscript"
     },
     {
+      "baseline": "aa274fc48a232e0a3f3fee8db8f2b5dfb7eac532",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-tutoring",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "c927adfb839978a3c6fc55fa982b472bfc295236",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-vision",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "18b7ba5c52a8e67f561d5007c211333774af3107",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-warehouse",
+      "scope": "manuscript"
+    },
+    {
+      "baseline": "da4a8c701047c54cb867ff001fb7f3ce64cafe75",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-domain-weather",
+      "scope": "manuscript"
+    },
+    {
       "baseline": "608c50a666624be240fec8103fddaab24acccf08",
       "branch": "main",
       "repository": "ActiveInferenceInstitute/gnn-execute",
       "scope": "gnn-software"
+    },
+    {
+      "baseline": "8ca4d8490c8970c9603b6ae9fbb3d69e93f1cf84",
+      "branch": "main",
+      "repository": "ActiveInferenceInstitute/gnn-life",
+      "scope": "manuscript"
     },
     {
       "baseline": "59120b70bcdc0e76e3813995f4d93d1729eaa0f5",
