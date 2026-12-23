@@ -65,4 +65,4 @@ def test_catalogue() -> None:
         assert item["scope"] in {"repository", "manuscript", "gnn-software"}
         assert item["branch"]
     assert sum(t["scope"] == "gnn-software" for t in targets) == 8
-    assert sum(t["scope"] == "manuscript" for t in targets) == 12
+    assert sum(t["scope"] == "manuscript" for t in targets) == 35
