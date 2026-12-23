@@ -1,21 +1,22 @@
 # The public readiness ledger
 
-The [December 14, 2026 snapshot](../../standards/public-ledger.json)
-covers all 60 active repositories in the [captured public
+The [December 23, 2026 snapshot](../../standards/public-ledger.json)
+covers all 95 active repositories in the [captured public
 inventory](../../standards/public-inventory.json). The six archived public
 repositories remain identifiable by `archived: true` in that inventory.
 Use the [archived reading routes](archives.md) for their historical documentation.
 They have no rows in this measurement. The scope contains public projects
 only. A private count of zero means no private projects were measured here.
-The [November snapshot](https://github.com/ActiveInferenceInstitute/.github/blob/d518df52bf9255c355fe9323ca9507889c09a4e9/standards/public-ledger.json)
+The [December 14 snapshot](https://github.com/ActiveInferenceInstitute/.github/blob/37e1cdeb6676b730e019b222c17690b21759c56f/standards/public-ledger.json)
+retains its 60 public rows, and the [November snapshot](https://github.com/ActiveInferenceInstitute/.github/blob/d518df52bf9255c355fe9323ca9507889c09a4e9/standards/public-ledger.json)
 retains its original public rows and private aggregate.
 
 Each active row names its default branch and the exact commit measured by
-[the checker at this revision](https://github.com/ActiveInferenceInstitute/.github/blob/362ce5c7eb5b2ebf5e1e3ae7b3f23b653f20b64c/scripts/check_readiness.py).
+[the checker at this revision](https://github.com/ActiveInferenceInstitute/.github/blob/62f319ab9d562576881f01e877716a97cb20316b/scripts/check_readiness.py).
 The checker ran in both report and gate modes with GitHub reads enabled
-and waiver date `2026-12-14`. For each repository, both modes produced the
-same JSON. Across 5,220 criterion results, 949 failed. Of those failures,
-455 were blocking and affected 53 projects. No checks were unavailable
+and waiver date `2026-12-23`. For each repository, both modes produced the
+same JSON. Across 8,265 criterion results, 1,573 failed. Of those failures,
+830 were blocking and affected 88 projects. No checks were unavailable
 or waived. A project's own release tests have a separate scope.
 
 The [publication tools](../guides/scientific-publishing.md) enter this
@@ -23,9 +24,10 @@ snapshot as Python libraries. Each of the four has five advisory findings
 and no blocking failures. Review the individual criterion evidence before
 adopting a tool in a release workflow.
 
-The new [evidence index](https://github.com/ActiveInferenceInstitute/aii-evidence/tree/034fb0380d87001bd2a3189f88f4fcf738a3c575)
-adds a sixtieth active row. It passed all blocking criteria and has five
-advisory findings. The [previous public measurement](https://github.com/ActiveInferenceInstitute/.github/blob/362ce5c7eb5b2ebf5e1e3ae7b3f23b653f20b64c/standards/public-ledger.json)
+Since December 14, the inventory added 35 active public repositories, including
+the GNN research and domain repositories indexed on the
+[GNN release page](../../standards/gnn-releases.md). No active repository
+departed and the archived set is unchanged. The [previous public measurement](https://github.com/ActiveInferenceInstitute/.github/blob/37e1cdeb6676b730e019b222c17690b21759c56f/standards/public-ledger.json)
 remains available. Use the [Homeward comparison](../guides/scientific-publishing.md#trace-a-change-in-scientific-evidence)
 to examine the separate question of which scientific results depend on a revision.
 
@@ -44,9 +46,9 @@ uv run --frozen python scripts/reconcile_public_ledger.py \
 ```
 
 For this capture, the canonical membership digest is
-`2d50b2e0d5c6f98bb9145f45bcbd6996e2d83647a3a3191be7cb828275d1aea6`.
+`68cd0479e2c2ec9fbf7497a14f1cc7470d62c61abf4c9da29d36d7d4a55656f7`.
 The selected revisions digest is
-`4b922c42682f2751c35f0b8824a6016e5933efc99e094a4aa5097ad100cb4e11`.
+`7abbd06c50c6991e5114dc69501677bb6da8bacc2e59025b8f2adcc3a458702a`.
 The latter hashes the sorted active triples of repository name, default
 branch and exact commit. A later merge, including publication of this
 snapshot, can advance a branch.

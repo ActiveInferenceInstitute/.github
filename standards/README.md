@@ -20,7 +20,7 @@ own `.aii/readiness.json`.
 | `tests/test_public_ledger.py` | the ledger builder's and boundary command's unit tests |
 
 Adding a criterion edits `standards/tiers.yaml`; it never requires editing
-Python. That property is what keeps 65 repositories reviewable by someone who
+Python. That property is what keeps 95 repositories reviewable by someone who
 does not read the checker.
 
 ## Standard versions
