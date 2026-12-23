@@ -2,7 +2,7 @@
 
 A calendar version identifies a reviewed snapshot. The date is the UTC day selected for the release. Use `vYYYY.MM.DD`, with month and day padded to two digits. Later releases that day append `.1`, `.2` and so on. Compare revisions numerically. Never move or reuse an existing tag. A new day starts again without a suffix.
 
-[Calendar baselines](calendar-baselines.json) records the public, active, non-fork default branches observed on 16 December 2026. A baseline identifies the reviewed starting point. Each repository records its actual integration commit, gate and release independently. The inventory includes the core, seven tools and twelve research repositories. An entry implies no readiness score, release, deployment or DOI registration. The separate readiness ledger retains its own scope and measurement date.
+[Calendar baselines](calendar-baselines.json) records the public, active, non-fork default branches observed on 23 December 2026. A baseline identifies the reviewed starting point. Each repository records its actual integration commit, gate and release independently. The inventory includes the core, seven tools and thirty-five research repositories. An entry implies no readiness score, release, deployment or DOI registration. The separate readiness ledger retains its own scope and measurement date.
 
 ## Decide what changes
 
