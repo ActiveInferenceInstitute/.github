@@ -302,6 +302,28 @@ These are review rules, not criteria: a checker cannot distinguish a test
 that ran from one that skipped itself. The adoption tranche that promotes a
 criterion is also the point to check them.
 
+### Checking a gate record
+
+Repositories here without hosted pull-request CI have no status check to read,
+so a change is gated only when the pull request carries a record: **the
+command, the full 40-character head SHA it ran against, and the result stated
+as a quantity**. `CLEAN` with no checks means the pull request is mergeable,
+never that it was gated.
+
+`scripts/check_gate_record.py` reads the body and comments and answers exactly
+that question, so the answer does not depend on a reviewer's regex:
+
+```bash
+uv run python scripts/check_gate_record.py --repo OWNER/NAME --pr 123
+uv run python scripts/check_gate_record.py --repo OWNER/NAME --pr 123 --json
+```
+
+It exits `0` when a record for the live head exists, `1` when none does after
+reading every comment, and `2` when it could not check. It rejects the four
+shapes that look like evidence and are not: a truncated SHA, a full SHA with no
+command, a command with no stated result, and the merge gate's own "evidence
+needed" note — which quotes a SHA in order to say the record is missing.
+
 ## The ratchet
 
 A new criterion enters with `blocking: false`. It is promoted to
