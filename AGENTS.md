@@ -32,6 +32,7 @@ Two properties hold everywhere in this repository:
 | `standards/tiers.yaml` | the tier and criterion catalogue as data |
 | `standards/README.md` | the human contract: kinds, statuses, exit codes, tiers, exclusions, waivers |
 | `scripts/check_readiness.py` | the checker: CLI, evaluation and deterministic JSON |
+| `scripts/check_gate_record.py` | decides whether a pull request carries a gate record for its head (command, full SHA, result as a count) |
 | `scripts/build_public_ledger.py` | builds `standards/public-ledger.json` from a fleet report and the scope table |
 | `scripts/check_ledger_boundary.py` | the boundary command: proves the published ledger names no private repository |
 | `scripts/reconcile_public_ledger.py` | compares the snapshot with the current public inventory without reading the private scope |
