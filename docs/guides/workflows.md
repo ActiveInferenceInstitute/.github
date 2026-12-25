@@ -1,13 +1,15 @@
 # Reusable workflows and the shared action
 
-`.github/workflows/` ships **`on: workflow_call`-only** workflows. They are published for
-adopters and are not triggered by this repository: nothing here declares `push` or
-`pull_request`, which is exactly why `CORE-CI-ON` is a tier exclusion on the `org` tier (see
-[`standard.md`](../reference/standard.md)). A repository adopts a workflow by calling it from its own
-workflow, where it declares its own triggers.
+`.github/workflows/` ships reusable **`on: workflow_call`-only** workflows for adopters. The
+repository's only triggered workflow is [`self-ci.yml`](../../.github/workflows/self-ci.yml),
+which runs on `pull_request` and on `push` to `main`; it is the repository's own blocking
+self-check and adopts the shared `actionlint.yml` and `readiness.yml` gates while running the
+standard's tests, Ruff and mypy. A consuming repository adopts a reusable workflow by calling it
+from its own workflow, where it declares its own triggers.
 
 Every workflow follows the same shape: top-level `permissions:`, a `concurrency:` group with an
-explicit `cancel-in-progress`, `timeout-minutes` on every job, and every `uses:` pinned to a
+explicit `cancel-in-progress`, `timeout-minutes` on every job that does not call a reusable
+workflow (`actionlint` rejects that key on call jobs), and every remote `uses:` pinned to a
 40-hex commit SHA with a `# vX.Y.Z` comment. `actionlint` (and `shellcheck` on `run:` scripts)
 keeps them honest.
 
@@ -20,6 +22,17 @@ keeps them honest.
 | `gnn-conformance.yml` | `gnn conformance (pinned)` | Installs a **pinned** Generalized Notation Notation revision and runs a conformance command. |
 | `readiness.yml` | `readiness` | Runs this repository's checker against the caller with `--check`. |
 | `actionlint.yml` | `actionlint` | Lints the caller's `.github/workflows/` with actionlint. |
+| `calendar-release.yml` | `calendar-release` | Validates a proposed calendar release tag with the checker at a reviewed 40-hex revision. |
+| `self-ci.yml` | `checks`, `actionlint`, `readiness` | Repository self-CI on `pull_request` and `push` to `main`: tests, Ruff, mypy and both reusable gates. |
+
+### Adoption status
+
+Measured on 2026-12-24: **one adopting repository**. This repository's `self-ci.yml` calls
+`actionlint.yml` and `readiness.yml`; no other public repository called a reusable workflow from
+this repository on that date. Count adopters by searching public workflow files for
+`ActiveInferenceInstitute/.github/.github/workflows/<name>@<40-hex>` and record the date with the
+count. The reusable workflows remain `workflow_call`-only; `CORE-CI-ON` is measured on the `org`
+tier through `self-ci.yml` rather than excluded.
 
 ## Required-context reproduction
 
@@ -86,7 +99,27 @@ jobs:
 ```
 
 Pin the `uses:` to a 40-hex commit SHA, not a branch or tag: a floating ref silently changes the
-gate, and `ORG-WORKFLOWS` / `actionlint` reject a pin whose version comment disagrees.
+gate. `ORG-REUSABLE-WORKFLOWS` runs `actionlint`, which validates workflow syntax and expressions
+but does not verify that a version comment matches the pinned SHA; review the comment against
+upstream whenever you change a pin.
+
+## Code owners and review rulesets
+
+`CODEOWNERS` records the maintainers of the published standard, the checker and the
+org-inherited workflow defaults. GitHub treats `CODEOWNERS` as declarative until a
+default-branch ruleset requires code-owner review, so this repository needs an
+organization-owner ruleset with **Require review from Code Owners** enabled (or an
+equivalent protection rule) to make those approvals blocking. Verify the effective
+requirement with:
+
+```bash
+gh api repos/ActiveInferenceInstitute/.github/rules/branches/main
+gh api repos/ActiveInferenceInstitute/.github/rulesets
+```
+
+The first command shows the effective rules and the second lists the configured
+rulesets. This is an organization-level setting; the repository cannot enable it from a
+tracked file, and the readiness checker measures only that `CODEOWNERS` is present.
 
 ## Retained branches
 

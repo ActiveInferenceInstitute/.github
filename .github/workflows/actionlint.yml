@@ -1,4 +1,5 @@
-# Reusable workflow linter. `on: workflow_call` only; no repository calls it yet.
+# Reusable workflow linter. `on: workflow_call` only; called by this repository's
+# self-ci.yml and available to adopting repositories.
 #
 # This job reproduces no required status-check context. It is an additive gate:
 # adopting it adds a new context named `actionlint` and replaces none, so it can

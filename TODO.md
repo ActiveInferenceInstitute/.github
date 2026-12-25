@@ -17,6 +17,9 @@ decisions" because tightening them is a policy choice, not a bug.
 
 ## Known defects / unverified behaviour
 
+- [x] Add repository self-CI (`self-ci.yml`) for `pull_request` and `push` to `main`, running
+      tests, Ruff, mypy, actionlint and readiness. It adopts the shared `actionlint.yml` and
+      `readiness.yml` gates; the workflow guide records the measured adopter count.
 - [ ] **Required-context adoption still needs a hosted canary.** GitHub reported composite
       `<caller> / <callee>` names in the [naming probe](https://github.com/ActiveInferenceInstitute/.github/actions/runs/42438614140),
       whose jobs failed before any steps ran. Verify the exact reported names in an adopter and
@@ -50,7 +53,11 @@ decisions" because tightening them is a policy choice, not a bug.
 - [ ] A reusable-workflow call job cannot declare `timeout-minutes` (`actionlint` rejects it), so
       `CORE-CI-TIMEOUT` reports an unfixable failure for that shape. The bound belongs to the
       called workflow.
-- [ ] The `org` tier does not measure that each workflow is `on: workflow_call` only;
+- [ ] The `org` tier does not measure that each reusable workflow is `on: workflow_call` only;
       `ORG-REUSABLE-WORKFLOWS` only proves lint-clean. A dedicated criterion would need review.
+- [ ] **Code-owner review is not enforced by a ruleset.** `CODEOWNERS` is declarative until an
+      organization owner enables a default-branch ruleset requiring code-owner review. The
+      repository cannot enable it from a tracked file; the guide documents how to verify
+      [`docs/guides/workflows.md`](docs/guides/workflows.md#code-owners-and-review-rulesets).
 - [ ] Publish the generated `standards/public-ledger.json` only through
       `scripts/build_public_ledger.py`; never hand-edit it.

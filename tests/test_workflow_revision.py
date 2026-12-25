@@ -13,7 +13,11 @@ VALID = "0123456789abcdef" * 2 + "deadbeef"
 
 @pytest.mark.parametrize(
     ("filename", "variable"),
-    [("gnn-conformance.yml", "REVISION"), ("readiness.yml", "STANDARD_REF")],
+    [
+        ("gnn-conformance.yml", "REVISION"),
+        ("readiness.yml", "STANDARD_REF"),
+        ("calendar-release.yml", "REVISION"),
+    ],
 )
 @pytest.mark.parametrize(
     ("value", "valid"),
@@ -38,11 +42,17 @@ def test_exact_revision(filename: str, variable: str, value: str, valid: bool) -
     (step,) = (
         item
         for item in job["steps"]
-        if variable in item.get("env", {}) and "40-hex" in item.get("run", "")
+        if variable in item.get("env", {})
+        and ("40-hex" in item.get("run", "") or "^[0-9a-f]{40}$" in item.get("run", ""))
     )
     result = subprocess.run(
         ["bash", "--noprofile", "--norc", "-e", "-c", step["run"]],
-        env={"PATH": os.environ["PATH"], variable: value},
+        env={
+            "PATH": os.environ["PATH"],
+            variable: value,
+            "GITHUB_REF_TYPE": "",
+            "GITHUB_REF_NAME": "",
+        },
         capture_output=True,
         text=True,
         check=False,

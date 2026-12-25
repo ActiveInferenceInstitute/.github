@@ -1,0 +1,55 @@
+# Repository self-CI. This is the one workflow in this repository with push and
+# pull_request triggers: the reusable workflows stay `on: workflow_call` only.
+# It runs the standard's own tests, lint, type check and the shared actionlint
+# and readiness gates on every change, adopting the reusable gates pinned by
+# commit together with this repository's checkout.
+name: Self CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: self-ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv and Python
+        uses: ./.github/actions/setup-python-uv
+        with:
+          python-version: "3.15.2"
+
+      - name: Install the locked environment
+        run: uv sync --frozen
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      - name: Type check
+        run: uv run mypy scripts
+
+      - name: Test
+        run: uv run pytest -q
+
+  actionlint:
+    uses: ./.github/workflows/actionlint.yml
+
+  readiness:
+    uses: ./.github/workflows/readiness.yml
+    with:
+      standard-ref: ${{ github.sha }}

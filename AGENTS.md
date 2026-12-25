@@ -39,7 +39,7 @@ Two properties hold everywhere in this repository:
 | `standards/public-ledger.json` | the published snapshot for the configured scope, with private repositories as counts only |
 | `tests/test_check_readiness.py` | checker tests (determinism, exit codes, `unavailable != pass`) |
 | `tests/test_public_ledger.py` | ledger and boundary tests (`OWNER/REPO` ids, unquoted names, exit 2 on bad input) |
-| `.github/workflows/` | `on: workflow_call`-only reusable workflows, unreferenced until a repository adopts one |
+| `.github/workflows/` | `on: workflow_call`-only reusable workflows plus `self-ci.yml`, the repository's own `pull_request`/`push` gate |
 | `.github/actions/setup-python-uv/` | the composite action that installs uv and a pinned Python |
 | `.github/dependabot.yml` | watches `uv.lock` (uv) and the pinned workflow actions |
 | `.aii/readiness.json` | this repository's declared tier, baseline commit and waivers |
@@ -116,14 +116,16 @@ configuration into the same private directory and compare their bytes with
 
 - New criteria enter with `blocking: false` and are promoted only after their adoption tranche is
   green. Never add a blocking gate to a red repository.
-- A tier exclusion in `standards/tiers.yaml` (`excludes:`) is not a waiver. `CORE-CI-ON` is excluded
-  on the `org` tier only, because this repository deliberately ships `workflow_call`-only workflows
-  and never declares `push`/`pull_request` triggers itself.
+- A tier exclusion in `standards/tiers.yaml` (`excludes:`) is not a waiver. The `org` tier measures
+  `CORE-CI-ON` through `self-ci.yml`, which declares the repository's own `pull_request` and
+  `push` triggers; the reusable workflows remain `workflow_call`-only.
 - Waivers live in each repository's `.aii/readiness.json`, require a non-empty reason, and only turn
   `fail` into `waived`; they never turn an untested criterion green.
-- Workflows: `on: workflow_call` only, top-level `permissions:`, `concurrency:` with
-  `cancel-in-progress`, `timeout-minutes` on every job, and every `uses:` pinned to a 40-hex commit
-  SHA with a `# vX.Y.Z` comment.
+- Workflows: reusable workflows stay `on: workflow_call` only; `self-ci.yml` is the sole triggered
+  workflow (`pull_request` and `push` to `main`). Give every workflow top-level `permissions:` and
+  `concurrency:` with `cancel-in-progress`; every job declares `timeout-minutes` unless it calls a
+  reusable workflow, which actionlint forbids adding, and every remote `uses:` is pinned to a
+  40-hex commit SHA with a `# vX.Y.Z` comment.
 - Never rename a job that can reproduce an existing required status-check context; that rename
   permanently blocks pull requests in the adopter repository.
 - Preserve the community-health defaults (`CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`,
