@@ -1,4 +1,5 @@
-# Reusable readiness gate. `on: workflow_call` only; no repository calls it yet.
+# Reusable readiness gate. `on: workflow_call` only; called by this repository's
+# self-ci.yml and available to adopting repositories.
 #
 # Runs the org standard's checker against the caller repository. The standard is
 # checked out at an explicit 40-hex commit, so the result names the exact
@@ -90,6 +91,19 @@ jobs:
           python-version: ${{ inputs.python-version }}
           enable-cache: true
           cache-dependency-glob: ".aii-standard/uv.lock"
+
+      - name: Install actionlint 1.7.12
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/actionlint_1.7.12_linux_amd64.tar.gz"
+          curl -sSfL -o "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" \
+            | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/actionlint"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/actionlint" actionlint
+          echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
 
       - name: Run the readiness gate
         env:

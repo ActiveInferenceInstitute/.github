@@ -19,6 +19,10 @@ pinned in `uv.lock`; see [`../docs/reference/checker.md`](../docs/reference/chec
 | `build_public_ledger.py` | Builds `../standards/public-ledger.json` from a fleet report and the scope table, refusing any private repository name. |
 | `check_ledger_boundary.py` | The `boundary` command: scans a ledger against the scope table and fails on any private name or URL, quoted or not. |
 | [`audit_required_contexts.py`](audit_required_contexts.py) | Compares [required check names](../docs/guides/workflows.md#verify-the-source-of-a-required-check-name) with workflow definitions at a verified default commit. |
+| [`check_gate_record.py`](check_gate_record.py) | Reads a pull request's body and every comment page to decide whether a gate record exists for the exact head SHA. |
+| [`check_calendar_release.py`](check_calendar_release.py) | Validates a [calendar release](../standards/calendar-versioning.md) against the previous tag and a static Python distribution. |
+| [`audit_alert_access.py`](audit_alert_access.py) | Read-only collector for [native alert access receipts](../docs/guides/testing.md#native-alert-access-receipt). |
+| [`compare_alert_access.py`](compare_alert_access.py) | Offline comparison of two [alert access observations](../docs/guides/testing.md#compare-visibility-before-interpreting-the-counts). |
 
 ## Common invocations
 

@@ -159,16 +159,25 @@ def _gh(*args: str) -> str:
 def fetch_texts(repo: str, pr: int) -> tuple[str, list[str]]:
     """Return ``(head_sha, [body, *comment bodies])`` for a pull request.
 
-    Comments are requested as one JSON array and parsed, never split on
-    newlines: a record is a multi-line block, and splitting it line by line
-    leaves each line holding one of head, command and result separately, which
-    reads as "no record" for every real record.
+    Comments are requested as one complete JSON array, paginated with
+    ``--paginate --slurp`` so a record after the first 100 comments is still
+    read. The array is parsed as JSON, never split on newlines: a record is a
+    multi-line block, and splitting it line by line leaves each line holding
+    one of head, command and result separately, which reads as "no record" for
+    every real record.
     """
     head_sha = _gh(
         "pr", "view", str(pr), "-R", repo, "--json", "headRefOid", "--jq", ".headRefOid"
     ).strip()
     body = _gh("pr", "view", str(pr), "-R", repo, "--json", "body", "--jq", ".body")
-    raw = _gh("api", f"repos/{repo}/issues/{pr}/comments?per_page=100", "--jq", "[.[].body]")
+    raw = _gh(
+        "api",
+        f"repos/{repo}/issues/{pr}/comments?per_page=100",
+        "--paginate",
+        "--slurp",
+        "--jq",
+        "[.[] | .[] | (.body // \"\")]",
+    )
     comments = json.loads(raw)
     if not isinstance(comments, list) or not all(isinstance(c, str) for c in comments):
         raise RuntimeError(f"unexpected comment payload for {repo}#{pr}")

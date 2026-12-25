@@ -129,6 +129,32 @@ def test_fetch_texts_keeps_a_multiline_comment_whole(monkeypatch: pytest.MonkeyP
     assert checker.find_record(texts, head_sha) is not None
 
 
+def test_fetch_texts_paginates_past_one_hundred_comments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A record after position 100 must still be found."""
+    record = f"command: ./run.sh gates\nhead: {HEAD}\nresult: 758 passed, exit 0"
+    seen: list[tuple[str, ...]] = []
+
+    def fake_gh(*args: str) -> str:
+        seen.append(args)
+        joined = " ".join(args)
+        if "headRefOid" in joined:
+            return f"{HEAD}\n"
+        if "issues/" in joined:
+            return json.dumps(["discussion"] * 100 + [record])
+        return "a body with no record"
+
+    monkeypatch.setattr(checker, "_gh", fake_gh)
+    head_sha, texts = checker.fetch_texts("owner/repo", 1)
+    assert any("--paginate" in args and "--slurp" in args for args in seen)
+    assert len(texts) == 102
+    found = checker.find_record(texts, head_sha)
+    assert found is not None
+    assert found.source_index == 101
+    assert "758" in found.result
+
+
 def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],

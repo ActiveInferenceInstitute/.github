@@ -205,35 +205,23 @@ inflated up to 100× by untracked generated trees. The rules are in
 `ORG-*` criteria apply only to the `org` tier. A criterion never crosses a tier
 boundary by accident: `within` names the tiers that own it.
 
-### The org tier exclusion: `CORE-CI-ON`
+### `CORE-CI-ON` on the org tier
 
 `CORE-CI-ON` requires a repository's own workflows to trigger on
-`pull_request` and on the default branch. The org `.github` repository ships
-`workflow_call`-only reusable workflows **by design** and never declares those
-triggers itself, so the criterion cannot be satisfied there without breaking the
-standard. It is therefore recorded as a **tier exclusion** on `org` in
-`standards/tiers.yaml`, with the reason, and reports `not-applicable`:
-
-```yaml
-org:
-  includes: [core]
-  excludes:
-    - criterion: CORE-CI-ON
-      reason: >-
-        The standard repository ships workflow_call-only reusable workflows by
-        design and never declares push or pull_request triggers itself, so a
-        repository-trigger criterion is unsatisfiable here by construction.
-        Adopters still declare their own push/pull_request triggers in the
-        local workflow that calls the reusable one.
-```
+`pull_request` and on the default branch. The org `.github` repository's
+reusable workflows remain `workflow_call`-only **by design**, but the repository
+itself runs a local `self-ci.yml` workflow on `pull_request` and `push` to
+`main`. `CORE-CI-ON` is therefore measured on the `org` tier like every other
+tier and no exclusion is declared.
 
 An exclusion is **not** a waiver. A waiver excuses a measured failure in one
 repository; an exclusion says the criterion does not apply to a tier by
 construction. Exclusions are declared once here and never leak to another tier.
 The checker rejects an exclusion that names an unknown criterion or a criterion
-that does not apply to the tier. Repositories outside the org tier still measure
-`CORE-CI-ON` normally: delegating a gate to a reusable workflow does not remove
-the adopter's obligation to declare its own `push`/`pull_request` triggers.
+that does not apply to the tier. Repositories outside the org tier measure
+`CORE-CI-ON` the same way: delegating a gate to a reusable workflow does not
+remove the adopter's obligation to declare its own `push`/`pull_request`
+triggers.
 
 ### Known limitation: `CORE-CI-ON` does not check the pushed branch
 

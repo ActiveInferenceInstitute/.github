@@ -1307,7 +1307,11 @@ def _git_output(repo_path: Path, arguments: list[str], timeout: int = 30) -> str
 
 
 def classify_tier(
-    repo_path: Path, repo_id: str | None = None, files: tuple[str, ...] | None = None
+    repo_path: Path,
+    repo_id: str | None = None,
+    files: tuple[str, ...] | None = None,
+    *,
+    org: str = DEFAULT_ORG,
 ) -> str:
     """Classify a repository from its tracked files.
 
@@ -1315,13 +1319,12 @@ def classify_tier(
     files only, dependency trees pruned, a depth-0 manifest decides, and GitHub's
     ``primaryLanguage`` is never consulted.
 
-    The single repository-specific branch is deliberate: the org ``.github``
-    repository maps to the ``org`` tier, because that tier exists for exactly one
-    repository. It is the only adopter special case; every other tier is decided
-    from tracked files alone. ``architecture.md`` records it as the one permitted
-    exception to "no repository-specific branching".
+    The single repository-specific branch is deliberate: the configured org's
+    ``.github`` repository maps to the ``org`` tier, because that tier exists for
+    exactly one repository. A different owner's ``.github`` repository is not the
+    org repository and is classified from tracked files alone.
     """
-    if repo_id is not None and repo_id.endswith("/.github"):
+    if repo_id is not None and repo_id == f"{org}/.github":
         return "org"
     tracked = files if files is not None else build_repo_index(repo_path).files
     names = set(tracked)
@@ -1434,7 +1437,7 @@ def evaluate_repo(
             resolved_tier = declared_tier
             tier_source = "manifest"
         else:
-            classified = classify_tier(repo_path, repo_id=repo_id, files=index.files)
+            classified = classify_tier(repo_path, repo_id=repo_id, files=index.files, org=org)
             if classified in standard.tiers:
                 resolved_tier = classified
             elif "core" in standard.tiers:
