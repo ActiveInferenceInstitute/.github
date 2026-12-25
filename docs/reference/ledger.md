@@ -6,7 +6,10 @@ inventory](../../standards/public-inventory.json). The six archived public
 repositories remain identifiable by `archived: true` in that inventory.
 Use the [archived reading routes](archives.md) for their historical documentation.
 They have no rows in this measurement. The scope contains public projects
-only. A private count of zero means no private projects were measured here.
+only. A private count of zero means the configured scope contained no private
+rows; private repositories such as `ActiveInferenceInstitute/aii-orchestrator`
+are intentionally outside the public inventory and ledger (see
+[the scope decision](#public-only-scope-and-private-repositories)).
 The [December 14 snapshot](https://github.com/ActiveInferenceInstitute/.github/blob/37e1cdeb6676b730e019b222c17690b21759c56f/standards/public-ledger.json)
 retains its 60 public rows, and the [November snapshot](https://github.com/ActiveInferenceInstitute/.github/blob/d518df52bf9255c355fe9323ca9507889c09a4e9/standards/public-ledger.json)
 retains its original public rows and private aggregate.
@@ -181,6 +184,18 @@ Because the boundary command needs a scope table it is an **owner-operated** che
 where the private scope lives. The public CI gate runs the criterion-level version instead and
 cannot prove the wider claim on its own. See [`standard.md`](standard.md) for the tier rules and
 [`../../standards/README.md`](../../standards/README.md) for the human contract.
+
+### Public-only scope and private repositories
+
+The configured scope behind this snapshot contains public repositories only.
+`ActiveInferenceInstitute/aii-orchestrator` is a private repository with its own
+`.aii/readiness.json` and self-contained manual CI, so it is intentionally absent
+from `standards/public-inventory.json` and `standards/public-ledger.json`; that
+absence is a recorded scope decision, not a missed public measurement. If an
+operator later adds private rows to the scope table, `build_public_ledger.py`
+publishes only aggregate private counts in `private`, never names. Regenerate the
+snapshot through the documented builder; never hand-add a repository to the public
+inventory or ledger.
 
 ## Review archived reading routes
 
