@@ -2065,6 +2065,59 @@ def test_shipped_readiness_patterns_match_a_valid_manifest(tmp_path: Path) -> No
     assert failing.status == "fail", failing.evidence
 
 
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("uv sync --frozen", "pass"),
+        ("uv sync --locked", "pass"),
+        ("uv sync", "fail"),
+    ],
+)
+def test_shipped_py_frozen_accepts_frozen_and_locked_sync(
+    tmp_path: Path, command: str, expected: str
+) -> None:
+    """--locked asserts the lockfile is current and installs exact pins, so it is
+    at least as strict as --frozen and must satisfy the shipped PY-FROZEN rule."""
+    module = _load_checker()
+    standard = module.load_standard(SHIPPED_STANDARD)
+    criterion = standard.criteria_by_id["PY-FROZEN"]
+    repo = _make_repo(tmp_path, {".github/workflows/ci.yml": f"run: {command}\n"})
+    context = module.EvalContext(
+        repo_id="ActiveInferenceInstitute/example",
+        repo_path=repo,
+        org="ActiveInferenceInstitute",
+        github=False,
+        github_client=None,
+        default_branch="main",
+        index=module.build_repo_index(repo),
+    )
+    result = module.evaluate_criterion(criterion, context)
+    assert result.status == expected, result.evidence
+
+
+@pytest.mark.parametrize("path", [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"])
+def test_shipped_org_codeowners_accepts_every_github_location(
+    tmp_path: Path, path: str
+) -> None:
+    """GitHub resolves CODEOWNERS in .github/, the root and docs/; the shipped org
+    criterion must agree with CORE-INHERIT-CODEOWNERS and accept all three."""
+    module = _load_checker()
+    standard = module.load_standard(SHIPPED_STANDARD)
+    criterion = standard.criteria_by_id["ORG-CODEOWNERS"]
+    repo = _make_repo(tmp_path, {path: "* @docxology\n"})
+    context = module.EvalContext(
+        repo_id="ActiveInferenceInstitute/.github",
+        repo_path=repo,
+        org="ActiveInferenceInstitute",
+        github=False,
+        github_client=None,
+        default_branch="main",
+        index=module.build_repo_index(repo),
+    )
+    result = module.evaluate_criterion(criterion, context)
+    assert result.status == "pass", result.evidence
+
+
 def test_shipped_standard_waiverless_unavailable_never_passes(tmp_path: Path) -> None:
     """No github-api criterion in the shipped catalogue may resolve to pass offline."""
     module = _load_checker()

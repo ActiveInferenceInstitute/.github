@@ -148,6 +148,19 @@ not one Dependabot can see, so it does not select an ecosystem; a repository
 with no tracked lockfile fails with `no tracked lock file matches a known
 ecosystem`, naming any ignored lockfile it found on disk.
 
+### `PY-FROZEN` accepts `--frozen` or `--locked`
+
+`PY-FROZEN` requires CI to run `uv sync` with `--frozen` or `--locked`.
+`--locked` asserts that the committed lockfile is current and installs exact
+pinned versions, so it is at least as strict as `--frozen`; both are valid
+witnesses.
+
+### `ORG-CODEOWNERS` follows GitHub's lookup locations
+
+`ORG-CODEOWNERS` accepts a non-empty `CODEOWNERS` in `.github/`, the repository
+root or `docs/`, matching GitHub's resolution order and
+`CORE-INHERIT-CODEOWNERS`.
+
 ## The five statuses
 
 Every criterion resolves to exactly one of:
@@ -192,7 +205,7 @@ inflated up to 100× by untracked generated trees. The rules are in
 | Tier | Includes | Applies |
 |---|---|---|
 | `core` | — | every repository: README, AGENTS, license, gitignore, lock, CI triggers, permissions, timeouts, pinning, concurrency, dependabot, readiness manifest, actionlint |
-| `python-library` | `core` | Python projects with a root `pyproject.toml` and no app entrypoint: UV lock, frozen sync, lock check, Python floor, Ruff `target-version` + `extend-select`, Ruff/mypy/pytest CI, coverage configuration and execution |
+| `python-library` | `core` | Python projects with a root `pyproject.toml` and no app entrypoint: UV lock, locked sync (`--frozen` or `--locked`), lock check, Python floor, Ruff `target-version` + `extend-select`, Ruff/mypy/pytest CI, coverage configuration and execution |
 | `python-service` | `core`, `python-library` | Python projects with an app entrypoint: adds health/readiness endpoints, structured logging, metrics, tracing, env template, runbook and OpenAPI diff |
 | `typescript-node` | `core` | TypeScript/Node projects: strict `tsconfig`, `tsc --noEmit`, lint, formatter check, vitest coverage, build, lockfile and a matched Node pin |
 | `typescript-bun` | `core` | Bun projects: `bun.lock`/`bunfig.toml` signal, pinned Bun version in CI, test, typecheck, lint and build |
@@ -200,7 +213,7 @@ inflated up to 100× by untracked generated trees. The rules are in
 | `julia` | `core` | Julia projects: `Project.toml`, JuliaFormatter, `Pkg.test()` in CI; the Python toolchain is not applied |
 | `notebook` | `core` | Notebook-defined projects: Ruff-clean notebooks, output stripping, and exclusion from type checks and coverage. Declared for future use — no repository currently satisfies the rule |
 | `content-data` | `core` | Content and data repositories: link checks, front-matter checks, and an *inverse* criterion that adding a test framework is a failure |
-| `org` | `core` | the `ActiveInferenceInstitute/.github` repository itself: community-health preservation, CODEOWNERS, FUNDING, the catalogue, checker determinism/tests/exit codes, actionlint-clean workflows, the public-only ledger, and `standards/README.md` |
+| `org` | `core` | the `ActiveInferenceInstitute/.github` repository itself: community-health preservation, CODEOWNERS in `.github/`, the root or `docs/`, FUNDING, the catalogue, checker determinism/tests/exit codes, actionlint-clean workflows, the public-only ledger, and `standards/README.md` |
 
 `ORG-*` criteria apply only to the `org` tier. A criterion never crosses a tier
 boundary by accident: `within` names the tiers that own it.

@@ -1,4 +1,4 @@
-"""Run only the two shell steps that check the revision input, without a runner."""
+"""Run only the revision-check shell steps of the workflows, without a runner."""
 
 import os
 import subprocess

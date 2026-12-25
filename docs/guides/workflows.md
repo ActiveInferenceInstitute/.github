@@ -34,6 +34,32 @@ this repository on that date. Count adopters by searching public workflow files 
 count. The reusable workflows remain `workflow_call`-only; `CORE-CI-ON` is measured on the `org`
 tier through `self-ci.yml` rather than excluded.
 
+The active sibling repositories had no reusable-gate adoption on that date:
+`aii-software/.github/workflows/verify.yml` and
+`aii-visualize/.github/workflows/verify.yml` are self-contained, and
+`aii-orchestrator/.github/workflows/ci.yml` is a private, `workflow_dispatch`-only
+workflow that cannot run the readiness or actionlint gates on pull requests. That
+absence is intentional scope for the ledger as well as an adoption gap: the public
+inventory and ledger cover public repositories only, so the private
+`aii-orchestrator` is not a missing public row (see the
+[ledger scope decision](../reference/ledger.md#public-only-scope-and-private-repositories)).
+
+#### Adoption plan and acceptance target
+
+The standards repository cannot add workflow calls to other repositories. This
+tranche assigns ownership and an acceptance target so the gap is measurable
+rather than implied:
+
+| Tranche | Repository | Owner action | Acceptance |
+| --- | --- | --- | --- |
+| 1 | `aii-software`, `aii-visualize` (public) | Add `actionlint.yml` and `readiness.yml` calls pinned to a 40-hex commit, keeping existing required contexts unchanged until the [required-context canary](#required-context-reproduction) passes. | Both repositories have green hosted runs from both reusable gates. |
+| 2 | `aii-orchestrator` (private, outside the public ledger) | Restore `pull_request` and `push` triggers (or record a documented readiness waiver) and adopt the same pinned calls. | Its manual-only CI can enforce the shared gates on changes. |
+
+Acceptance target: **at least two active public sibling repositories** call both
+`actionlint.yml` and `readiness.yml` at pinned 40-hex refs with green hosted runs.
+Self-adoption alone does not satisfy the tranche. When it lands, update the
+measured date and count above and record the new adopters.
+
 ## Required-context reproduction
 
 A required status-check context must match the **exact check name** that GitHub reports. In
@@ -106,20 +132,28 @@ upstream whenever you change a pin.
 ## Code owners and review rulesets
 
 `CODEOWNERS` records the maintainers of the published standard, the checker and the
-org-inherited workflow defaults. GitHub treats `CODEOWNERS` as declarative until a
-default-branch ruleset requires code-owner review, so this repository needs an
-organization-owner ruleset with **Require review from Code Owners** enabled (or an
-equivalent protection rule) to make those approvals blocking. Verify the effective
+org-inherited workflow defaults. GitHub resolves `CODEOWNERS` in `.github/`, the
+repository root, then `docs/`. GitHub treats it as declarative until an active
+default-branch ruleset on `main` enables **Require review from Code Owners** (the
+`pull_request` rule with `parameters.require_code_owner_review: true`), or an
+equivalent branch-protection rule does. No such ruleset was verified as enabled on
+2026-12-24, so code-owner approval is not yet merge-blocking for this repository.
+Creating or enabling the ruleset is an organization-owner action; the repository
+cannot enable it from a tracked file, and the readiness checker measures only that
+`CODEOWNERS` is present in one of GitHub's locations. Verify the effective
 requirement with:
 
 ```bash
-gh api repos/ActiveInferenceInstitute/.github/rules/branches/main
+gh api repos/ActiveInferenceInstitute/.github/rules/branches/main \
+  --jq '.[] | select(.type == "pull_request") | .parameters.require_code_owner_review'
 gh api repos/ActiveInferenceInstitute/.github/rulesets
 ```
 
-The first command shows the effective rules and the second lists the configured
-rulesets. This is an organization-level setting; the repository cannot enable it from a
-tracked file, and the readiness checker measures only that `CODEOWNERS` is present.
+The first command shows the effective rules and must print `true` for code-owner
+review to be blocking; the second lists the configured rulesets. Until that readback
+confirms an enabled rule, `CODEOWNERS` does not block merges. Update this section and
+the open item in [`TODO.md`](../../TODO.md) only after an organization owner enables
+the ruleset and the readback confirms it.
 
 ## Retained branches
 

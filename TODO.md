@@ -14,6 +14,11 @@ decisions" because tightening them is a policy choice, not a bug.
 - [x] The `.aii/` documents (`README.md`, `AGENTS.md`, `docs/`) were regenerated from
       `.aii/config.yaml` with `aii_platform.aii_sidecar docs --overwrite` on 2026-12-09
       (`validate` OK); rerun it after any `config.yaml` change.
+- [x] Record the public-only ledger scope decision: `ActiveInferenceInstitute/aii-orchestrator`
+      is private, so it is intentionally absent from the 95 active public repositories in
+      `standards/public-inventory.json` and from `standards/public-ledger.json`. Its
+      `.aii/readiness.json` and manual CI do not make it a missing public measurement; see
+      [the ledger scope](docs/reference/ledger.md#public-only-scope-and-private-repositories).
 
 ## Known defects / unverified behaviour
 
@@ -32,6 +37,11 @@ decisions" because tightening them is a policy choice, not a bug.
 - [x] Add the [required-context auditor](scripts/audit_required_contexts.py) and its
       tests. It compares effective default-branch rules with names derived from
       workflow YAML. The hosted naming and adoption prerequisites above remain open.
+- [ ] **Reusable gates have no external adopter yet.** The measured count remains one
+      (this repository's `self-ci.yml`). The explicit adoption plan and acceptance target in
+      [the workflow guide](docs/guides/workflows.md#adoption-status) name the public tranche
+      (`aii-software`, `aii-visualize`) and the private `aii-orchestrator`; update the measured
+      date and count there after the first external adoption lands.
 
 ## Environment prerequisites
 
@@ -56,8 +66,14 @@ decisions" because tightening them is a policy choice, not a bug.
 - [ ] The `org` tier does not measure that each reusable workflow is `on: workflow_call` only;
       `ORG-REUSABLE-WORKFLOWS` only proves lint-clean. A dedicated criterion would need review.
 - [ ] **Code-owner review is not enforced by a ruleset.** `CODEOWNERS` is declarative until an
-      organization owner enables a default-branch ruleset requiring code-owner review. The
-      repository cannot enable it from a tracked file; the guide documents how to verify
-      [`docs/guides/workflows.md`](docs/guides/workflows.md#code-owners-and-review-rulesets).
+      organization owner enables an active default-branch ruleset on `main` with the
+      `pull_request` rule **Require review from Code Owners**
+      (`parameters.require_code_owner_review: true`), or an equivalent branch-protection rule,
+      on `ActiveInferenceInstitute/.github`. The ruleset is not verified as enabled, and the
+      repository cannot enable it from a tracked file. Verify with
+      `gh api repos/ActiveInferenceInstitute/.github/rules/branches/main --jq '.[] | select(.type == "pull_request") | .parameters.require_code_owner_review'`
+      printing `true` (see
+      [`docs/guides/workflows.md`](docs/guides/workflows.md#code-owners-and-review-rulesets)).
+      Do not close this item from documentation alone.
 - [ ] Publish the generated `standards/public-ledger.json` only through
       `scripts/build_public_ledger.py`; never hand-edit it.

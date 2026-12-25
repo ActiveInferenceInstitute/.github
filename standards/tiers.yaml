@@ -327,13 +327,13 @@ criteria:
       all_of: ["uv lock --check"]
 
   - id: PY-FROZEN
-    title: CI installs with uv sync --frozen
+    title: CI installs with uv sync --frozen or --locked
     kind: file-contains
     blocking: true
     within: [python-library]
     spec:
       paths: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
-      all_of: ["uv sync[^\\n]*--frozen"]
+      all_of: ["uv sync[^\\n]*(--frozen|--locked)"]
 
   - id: PY-PYTHON-FLOOR
     title: The requires-python floor is exercised by the CI matrix
@@ -862,12 +862,12 @@ criteria:
       non_empty: true
 
   - id: ORG-CODEOWNERS
-    title: CODEOWNERS is present
+    title: CODEOWNERS is present in .github/, root or docs/
     kind: file-exists
     blocking: true
     within: [org]
     spec:
-      paths: [CODEOWNERS, .github/CODEOWNERS]
+      paths: [CODEOWNERS, .github/CODEOWNERS, docs/CODEOWNERS]
       non_empty: true
 
   - id: ORG-FUNDING
