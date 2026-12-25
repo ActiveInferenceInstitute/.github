@@ -1638,9 +1638,7 @@ def test_classification_uses_tracked_files(tmp_path: Path) -> None:
         == "org"
     )
     assert (
-        module.classify_tier(
-            python_repo, repo_id="OtherOwner/.github", files=("pyproject.toml",)
-        )
+        module.classify_tier(python_repo, repo_id="OtherOwner/.github", files=("pyproject.toml",))
         == "python-library"
     )
     assert (
@@ -2096,9 +2094,7 @@ def test_shipped_py_frozen_accepts_frozen_and_locked_sync(
 
 
 @pytest.mark.parametrize("path", [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"])
-def test_shipped_org_codeowners_accepts_every_github_location(
-    tmp_path: Path, path: str
-) -> None:
+def test_shipped_org_codeowners_accepts_every_github_location(tmp_path: Path, path: str) -> None:
     """GitHub resolves CODEOWNERS in .github/, the root and docs/; the shipped org
     criterion must agree with CORE-INHERIT-CODEOWNERS and accept all three."""
     module = _load_checker()

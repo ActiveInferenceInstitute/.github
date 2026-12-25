@@ -176,7 +176,7 @@ def fetch_texts(repo: str, pr: int) -> tuple[str, list[str]]:
         "--paginate",
         "--slurp",
         "--jq",
-        "[.[] | .[] | (.body // \"\")]",
+        '[.[] | .[] | (.body // "")]',
     )
     comments = json.loads(raw)
     if not isinstance(comments, list) or not all(isinstance(c, str) for c in comments):
