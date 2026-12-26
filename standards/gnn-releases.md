@@ -1,6 +1,6 @@
 # GNN software and preprints
 
-23 December 2026 · Active Inference Institute
+26 December 2026 · Active Inference Institute
 
 Use a version DOI to cite the release you used. The series DOI leads to the current edition. Each release link provides its files and checksums. Reproduce a historical calculation using the engine and reader recorded with that calculation.
 
@@ -18,6 +18,20 @@ Use a version DOI to cite the release you used. The series DOI leads to the curr
 | [gnn-viz](https://github.com/ActiveInferenceInstitute/gnn-viz) | Offline figures and evidence tables | [10.5281/zenodo.25308268](https://doi.org/10.5281/zenodo.25308268) | [10.5281/zenodo.25308267](https://doi.org/10.5281/zenodo.25308267) | [v2026.12.16](https://github.com/ActiveInferenceInstitute/gnn-viz/releases/tag/v2026.12.16) |
 
 The core record preserves the tagged source. The core GitHub release also includes the verified bundle, wheel and source distribution. Each companion tool record contains a source export, a Python wheel and a source distribution. Consult each source archive for license information and any required external runtimes.
+
+### Preprints
+
+The seven tool preprints were published on 26 December 2026 as version `2026.12.26` and supersede their earlier preprint links. They document the software releases listed above; the software version DOI is unchanged.
+
+| Repository | Version DOI | Series DOI | Zenodo record | Pull request | Pages | Published |
+| --- | --- | --- | --- | --- | ---: | --- |
+| [gnn-categorical](https://github.com/ActiveInferenceInstitute/gnn-categorical) | [10.5281/zenodo.25662293](https://doi.org/10.5281/zenodo.25662293) | [10.5281/zenodo.25644608](https://doi.org/10.5281/zenodo.25644608) | [25662293](https://zenodo.org/records/25662293) | [#26](https://github.com/ActiveInferenceInstitute/gnn-categorical/pull/26) | 56 | 2026-12-26 |
+| [gnn-connector](https://github.com/ActiveInferenceInstitute/gnn-connector) | [10.5281/zenodo.25662377](https://doi.org/10.5281/zenodo.25662377) | [10.5281/zenodo.25644621](https://doi.org/10.5281/zenodo.25644621) | [25662377](https://zenodo.org/records/25662377) | [#61](https://github.com/ActiveInferenceInstitute/gnn-connector/pull/61) | 10 | 2026-12-26 |
+| [gnn-execute](https://github.com/ActiveInferenceInstitute/gnn-execute) | [10.5281/zenodo.25662378](https://doi.org/10.5281/zenodo.25662378) | [10.5281/zenodo.25644635](https://doi.org/10.5281/zenodo.25644635) | [25662378](https://zenodo.org/records/25662378) | [#33](https://github.com/ActiveInferenceInstitute/gnn-execute/pull/33) | 12 | 2026-12-26 |
+| [gnn-models](https://github.com/ActiveInferenceInstitute/gnn-models) | [10.5281/zenodo.25662379](https://doi.org/10.5281/zenodo.25662379) | [10.5281/zenodo.25644651](https://doi.org/10.5281/zenodo.25644651) | [25662379](https://zenodo.org/records/25662379) | [#42](https://github.com/ActiveInferenceInstitute/gnn-models/pull/42) | 14 | 2026-12-26 |
+| [gnn-orchestrate](https://github.com/ActiveInferenceInstitute/gnn-orchestrate) | [10.5281/zenodo.25662397](https://doi.org/10.5281/zenodo.25662397) | [10.5281/zenodo.25644665](https://doi.org/10.5281/zenodo.25644665) | [25662397](https://zenodo.org/records/25662397) | [#32](https://github.com/ActiveInferenceInstitute/gnn-orchestrate/pull/32) | 12 | 2026-12-26 |
+| [gnn-router](https://github.com/ActiveInferenceInstitute/gnn-router) | [10.5281/zenodo.25662398](https://doi.org/10.5281/zenodo.25662398) | [10.5281/zenodo.25644676](https://doi.org/10.5281/zenodo.25644676) | [25662398](https://zenodo.org/records/25662398) | [#30](https://github.com/ActiveInferenceInstitute/gnn-router/pull/30) | 11 | 2026-12-26 |
+| [gnn-viz](https://github.com/ActiveInferenceInstitute/gnn-viz) | [10.5281/zenodo.25662399](https://doi.org/10.5281/zenodo.25662399) | [10.5281/zenodo.25644692](https://doi.org/10.5281/zenodo.25644692) | [25662399](https://zenodo.org/records/25662399) | [#28](https://github.com/ActiveInferenceInstitute/gnn-viz/pull/28) | 15 | 2026-12-26 |
 
 ## Research
 
