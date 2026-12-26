@@ -175,12 +175,24 @@ def fetch_texts(repo: str, pr: int) -> tuple[str, list[str]]:
         f"repos/{repo}/issues/{pr}/comments?per_page=100",
         "--paginate",
         "--slurp",
-        "--jq",
-        '[.[] | .[] | (.body // "")]',
     )
-    comments = json.loads(raw)
-    if not isinstance(comments, list) or not all(isinstance(c, str) for c in comments):
-        raise RuntimeError(f"unexpected comment payload for {repo}#{pr}")
+    # gh does not support --jq with --slurp. Keep page and comment boundaries
+    # intact and reject malformed responses instead of reporting no evidence.
+    pages = json.loads(raw)
+    error = f"unexpected comment payload for {repo}#{pr}"
+    if not isinstance(pages, list):
+        raise TypeError(error)
+    comments: list[str] = []
+    for page in pages:
+        if not isinstance(page, list):
+            raise TypeError(error)
+        for comment in page:
+            if not isinstance(comment, dict) or "body" not in comment:
+                raise TypeError(error)
+            value = comment["body"]
+            if value is not None and not isinstance(value, str):
+                raise TypeError(error)
+            comments.append(value or "")
     return head_sha, [body, *comments]
 
 
@@ -213,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             live_head, texts = fetch_texts(args.repo, args.pr)
             head_sha = args.head or live_head
-    except (RuntimeError, OSError, json.JSONDecodeError) as error:
+    except (RuntimeError, TypeError, OSError, json.JSONDecodeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
 

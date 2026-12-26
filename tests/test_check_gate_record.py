@@ -119,7 +119,7 @@ def test_fetch_texts_keeps_a_multiline_comment_whole(monkeypatch: pytest.MonkeyP
         if "headRefOid" in joined:
             return f"{HEAD}\n"
         if "issues/" in joined:
-            return json.dumps([comment])
+            return json.dumps([[{"body": comment}]])
         return "a body with no record"
 
     monkeypatch.setattr(checker, "_gh", fake_gh)
@@ -142,7 +142,8 @@ def test_fetch_texts_paginates_past_one_hundred_comments(
         if "headRefOid" in joined:
             return f"{HEAD}\n"
         if "issues/" in joined:
-            return json.dumps(["discussion"] * 100 + [record])
+            assert "--jq" not in args
+            return json.dumps([[{"body": "discussion"}] * 100, [{"body": record}]])
         return "a body with no record"
 
     monkeypatch.setattr(checker, "_gh", fake_gh)
@@ -153,6 +154,13 @@ def test_fetch_texts_paginates_past_one_hundred_comments(
     assert found is not None
     assert found.source_index == 101
     assert "758" in found.result
+
+
+@pytest.mark.parametrize("bad", ["{}", "[{}]", "[[null]]", "[[{}]]", '[[{"body": 7}]]'])
+def test_reject_malformed_comment_pages(monkeypatch: pytest.MonkeyPatch, bad: str) -> None:
+    monkeypatch.setattr(checker, "_gh", lambda *args: bad)
+    with pytest.raises(TypeError, match="unexpected comment payload"):
+        checker.fetch_texts("owner/repo", 1)
 
 
 def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
