@@ -1,9 +1,16 @@
 # Code owners for ActiveInferenceInstitute/.github.
 #
 # This repository is public and supplies the organization-wide community-health
-# defaults and the agent-readiness standard. It has no ruleset requiring
-# code-owner review, so this file is declarative: it records who maintains the
-# repository and it neither grants access nor blocks a merge.
+# defaults and the agent-readiness standard. CODEOWNERS alone neither grants
+# access nor blocks a merge. Blocking code-owner review requires an active
+# default-branch ruleset on `main` with the pull_request rule "Require review
+# from Code Owners" (`parameters.require_code_owner_review: true`), or an
+# equivalent branch-protection rule on ActiveInferenceInstitute/.github.
+# That ruleset is not verified as enabled: creating or enabling it is an
+# organization-owner action, and tracked files cannot create it. Verify with:
+#   gh api repos/ActiveInferenceInstitute/.github/rules/branches/main \
+#     --jq '.[] | select(.type=="pull_request") | .parameters.require_code_owner_review'
+# See docs/guides/workflows.md#code-owners-and-review-rulesets.
 #
 # Every owner below is an existing GitHub user with write access to this
 # repository. Verify before editing:

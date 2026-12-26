@@ -1207,6 +1207,69 @@ def test_github_api_with_fake_client(tmp_path: Path) -> None:
     assert forbidden["criteria"]["CORE-INHERIT-SECURITY"]["status"] == "unavailable"
 
 
+class _StatusClient:
+    def __init__(self, statuses: dict[str, int]) -> None:
+        self.statuses = statuses
+
+    def get(self, endpoint: str) -> int:
+        return self.statuses.get(endpoint, 404)
+
+
+@pytest.mark.parametrize(
+    ("criterion_id", "endpoint"),
+    [
+        (
+            "CORE-INHERIT-SECURITY",
+            "repos/ActiveInferenceInstitute/example/contents/.github/SECURITY.md",
+        ),
+        (
+            "CORE-INHERIT-CONTRIBUTING",
+            "repos/ActiveInferenceInstitute/example/contents/docs/CONTRIBUTING.md",
+        ),
+        (
+            "CORE-INHERIT-SECURITY",
+            "repos/ActiveInferenceInstitute/.github/contents/.github/SECURITY.md",
+        ),
+        (
+            "CORE-INHERIT-CONTRIBUTING",
+            "repos/ActiveInferenceInstitute/.github/contents/docs/CONTRIBUTING.md",
+        ),
+    ],
+)
+def test_supported_community_health_locations_satisfy_inheritance(
+    tmp_path: Path, criterion_id: str, endpoint: str
+) -> None:
+    """GitHub's .github/ and docs/ default locations are accepted."""
+    module = _load_checker()
+    standard = module.load_standard(SHIPPED_STANDARD)
+    repo = _make_repo(tmp_path, {"README.md": "hello\n"})
+    report = module.evaluate_repo(
+        standard,
+        "ActiveInferenceInstitute/example",
+        repo,
+        github=True,
+        github_client=_StatusClient({endpoint: 200}),
+    )
+    assert report["criteria"][criterion_id]["status"] == "pass"
+
+
+def test_org_default_codeowners_does_not_satisfy_a_repository(tmp_path: Path) -> None:
+    """CODEOWNERS is repository-scoped and is never inherited from .github."""
+    module = _load_checker()
+    standard = module.load_standard(SHIPPED_STANDARD)
+    repo = _make_repo(tmp_path, {"README.md": "hello\n"})
+    report = module.evaluate_repo(
+        standard,
+        "ActiveInferenceInstitute/example",
+        repo,
+        github=True,
+        github_client=_StatusClient(
+            {"repos/ActiveInferenceInstitute/.github/contents/.github/CODEOWNERS": 200}
+        ),
+    )
+    assert report["criteria"]["CORE-INHERIT-CODEOWNERS"]["status"] == "fail"
+
+
 # ---------------------------------------------------------------------------
 # Determinism
 # ---------------------------------------------------------------------------
@@ -1568,6 +1631,23 @@ def test_classification_uses_tracked_files(tmp_path: Path) -> None:
     _git(bun_repo, "add", ".")
     assert module.classify_tier(bun_repo) == "typescript-bun"
 
+    assert (
+        module.classify_tier(
+            python_repo, repo_id="ActiveInferenceInstitute/.github", files=("pyproject.toml",)
+        )
+        == "org"
+    )
+    assert (
+        module.classify_tier(python_repo, repo_id="OtherOwner/.github", files=("pyproject.toml",))
+        == "python-library"
+    )
+    assert (
+        module.classify_tier(
+            python_repo, repo_id="OtherOwner/.github", files=("pyproject.toml",), org="OtherOwner"
+        )
+        == "org"
+    )
+
 
 def test_missing_working_copy_is_unavailable_in_all_mode(tmp_path: Path) -> None:
     standard = _write_standard(
@@ -1674,16 +1754,11 @@ def test_tier_exclusion_of_an_unknown_criterion_is_an_error(tmp_path: Path) -> N
         module.load_standard(standard)
 
 
-def test_shipped_org_tier_excludes_core_ci_on_and_only_there() -> None:
+def test_shipped_org_tier_measures_core_ci_on() -> None:
     module = _load_checker()
     standard = module.load_standard(SHIPPED_STANDARD)
-    org_exclusions = standard.exclusions("org")
-    assert "CORE-CI-ON" in org_exclusions
-    assert org_exclusions["CORE-CI-ON"].strip()
-    other_tiers = [tier for tier in standard.tiers if tier != "org"]
-    assert other_tiers, "the shipped catalogue must declare tiers besides org"
-    for other_tier in other_tiers:
-        assert "CORE-CI-ON" not in standard.exclusions(other_tier), other_tier
+    for tier in standard.tiers:
+        assert "CORE-CI-ON" not in standard.exclusions(tier), tier
 
 
 # ---------------------------------------------------------------------------
@@ -1986,6 +2061,57 @@ def test_shipped_readiness_patterns_match_a_valid_manifest(tmp_path: Path) -> No
     )
     failing = evaluate()
     assert failing.status == "fail", failing.evidence
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("uv sync --frozen", "pass"),
+        ("uv sync --locked", "pass"),
+        ("uv sync", "fail"),
+    ],
+)
+def test_shipped_py_frozen_accepts_frozen_and_locked_sync(
+    tmp_path: Path, command: str, expected: str
+) -> None:
+    """--locked asserts the lockfile is current and installs exact pins, so it is
+    at least as strict as --frozen and must satisfy the shipped PY-FROZEN rule."""
+    module = _load_checker()
+    standard = module.load_standard(SHIPPED_STANDARD)
+    criterion = standard.criteria_by_id["PY-FROZEN"]
+    repo = _make_repo(tmp_path, {".github/workflows/ci.yml": f"run: {command}\n"})
+    context = module.EvalContext(
+        repo_id="ActiveInferenceInstitute/example",
+        repo_path=repo,
+        org="ActiveInferenceInstitute",
+        github=False,
+        github_client=None,
+        default_branch="main",
+        index=module.build_repo_index(repo),
+    )
+    result = module.evaluate_criterion(criterion, context)
+    assert result.status == expected, result.evidence
+
+
+@pytest.mark.parametrize("path", [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"])
+def test_shipped_org_codeowners_accepts_every_github_location(tmp_path: Path, path: str) -> None:
+    """GitHub resolves CODEOWNERS in .github/, the root and docs/; the shipped org
+    criterion must agree with CORE-INHERIT-CODEOWNERS and accept all three."""
+    module = _load_checker()
+    standard = module.load_standard(SHIPPED_STANDARD)
+    criterion = standard.criteria_by_id["ORG-CODEOWNERS"]
+    repo = _make_repo(tmp_path, {path: "* @docxology\n"})
+    context = module.EvalContext(
+        repo_id="ActiveInferenceInstitute/.github",
+        repo_path=repo,
+        org="ActiveInferenceInstitute",
+        github=False,
+        github_client=None,
+        default_branch="main",
+        index=module.build_repo_index(repo),
+    )
+    result = module.evaluate_criterion(criterion, context)
+    assert result.status == "pass", result.evidence
 
 
 def test_shipped_standard_waiverless_unavailable_never_passes(tmp_path: Path) -> None:

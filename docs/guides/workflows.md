@@ -1,13 +1,15 @@
 # Reusable workflows and the shared action
 
-`.github/workflows/` ships **`on: workflow_call`-only** workflows. They are published for
-adopters and are not triggered by this repository: nothing here declares `push` or
-`pull_request`, which is exactly why `CORE-CI-ON` is a tier exclusion on the `org` tier (see
-[`standard.md`](../reference/standard.md)). A repository adopts a workflow by calling it from its own
-workflow, where it declares its own triggers.
+`.github/workflows/` ships reusable **`on: workflow_call`-only** workflows for adopters. The
+repository's only triggered workflow is [`self-ci.yml`](../../.github/workflows/self-ci.yml),
+which runs on `pull_request` and on `push` to `main`; it is the repository's own blocking
+self-check and adopts the shared `actionlint.yml` and `readiness.yml` gates while running the
+standard's tests, Ruff and mypy. A consuming repository adopts a reusable workflow by calling it
+from its own workflow, where it declares its own triggers.
 
 Every workflow follows the same shape: top-level `permissions:`, a `concurrency:` group with an
-explicit `cancel-in-progress`, `timeout-minutes` on every job, and every `uses:` pinned to a
+explicit `cancel-in-progress`, `timeout-minutes` on every job that does not call a reusable
+workflow (`actionlint` rejects that key on call jobs), and every remote `uses:` pinned to a
 40-hex commit SHA with a `# vX.Y.Z` comment. `actionlint` (and `shellcheck` on `run:` scripts)
 keeps them honest.
 
@@ -20,6 +22,43 @@ keeps them honest.
 | `gnn-conformance.yml` | `gnn conformance (pinned)` | Installs a **pinned** Generalized Notation Notation revision and runs a conformance command. |
 | `readiness.yml` | `readiness` | Runs this repository's checker against the caller with `--check`. |
 | `actionlint.yml` | `actionlint` | Lints the caller's `.github/workflows/` with actionlint. |
+| `calendar-release.yml` | `calendar-release` | Validates a proposed calendar release tag with the checker at a reviewed 40-hex revision. |
+| `self-ci.yml` | `checks`, `actionlint`, `readiness` | Repository self-CI on `pull_request` and `push` to `main`: tests, Ruff, mypy and both reusable gates. |
+
+### Adoption status
+
+Measured on 2026-12-24: **one adopting repository**. This repository's `self-ci.yml` calls
+`actionlint.yml` and `readiness.yml`; no other public repository called a reusable workflow from
+this repository on that date. Count adopters by searching public workflow files for
+`ActiveInferenceInstitute/.github/.github/workflows/<name>@<40-hex>` and record the date with the
+count. The reusable workflows remain `workflow_call`-only; `CORE-CI-ON` is measured on the `org`
+tier through `self-ci.yml` rather than excluded.
+
+The active sibling repositories had no reusable-gate adoption on that date:
+`aii-software/.github/workflows/verify.yml` and
+`aii-visualize/.github/workflows/verify.yml` are self-contained, and
+`aii-orchestrator/.github/workflows/ci.yml` is a private, `workflow_dispatch`-only
+workflow that cannot run the readiness or actionlint gates on pull requests. That
+absence is intentional scope for the ledger as well as an adoption gap: the public
+inventory and ledger cover public repositories only, so the private
+`aii-orchestrator` is not a missing public row (see the
+[ledger scope decision](../reference/ledger.md#public-only-scope-and-private-repositories)).
+
+#### Adoption plan and acceptance target
+
+The standards repository cannot add workflow calls to other repositories. This
+tranche assigns ownership and an acceptance target so the gap is measurable
+rather than implied:
+
+| Tranche | Repository | Owner action | Acceptance |
+| --- | --- | --- | --- |
+| 1 | `aii-software`, `aii-visualize` (public) | Add `actionlint.yml` and `readiness.yml` calls pinned to a 40-hex commit, keeping existing required contexts unchanged until the [required-context canary](#required-context-reproduction) passes. | Both repositories have green hosted runs from both reusable gates. |
+| 2 | `aii-orchestrator` (private, outside the public ledger) | Restore `pull_request` and `push` triggers (or record a documented readiness waiver) and adopt the same pinned calls. | Its manual-only CI can enforce the shared gates on changes. |
+
+Acceptance target: **at least two active public sibling repositories** call both
+`actionlint.yml` and `readiness.yml` at pinned 40-hex refs with green hosted runs.
+Self-adoption alone does not satisfy the tranche. When it lands, update the
+measured date and count above and record the new adopters.
 
 ## Required-context reproduction
 
@@ -86,7 +125,35 @@ jobs:
 ```
 
 Pin the `uses:` to a 40-hex commit SHA, not a branch or tag: a floating ref silently changes the
-gate, and `ORG-WORKFLOWS` / `actionlint` reject a pin whose version comment disagrees.
+gate. `ORG-REUSABLE-WORKFLOWS` runs `actionlint`, which validates workflow syntax and expressions
+but does not verify that a version comment matches the pinned SHA; review the comment against
+upstream whenever you change a pin.
+
+## Code owners and review rulesets
+
+`CODEOWNERS` records the maintainers of the published standard, the checker and the
+org-inherited workflow defaults. GitHub resolves `CODEOWNERS` in `.github/`, the
+repository root, then `docs/`. GitHub treats it as declarative until an active
+default-branch ruleset on `main` enables **Require review from Code Owners** (the
+`pull_request` rule with `parameters.require_code_owner_review: true`), or an
+equivalent branch-protection rule does. No such ruleset was verified as enabled on
+2026-12-24, so code-owner approval is not yet merge-blocking for this repository.
+Creating or enabling the ruleset is an organization-owner action; the repository
+cannot enable it from a tracked file, and the readiness checker measures only that
+`CODEOWNERS` is present in one of GitHub's locations. Verify the effective
+requirement with:
+
+```bash
+gh api repos/ActiveInferenceInstitute/.github/rules/branches/main \
+  --jq '.[] | select(.type == "pull_request") | .parameters.require_code_owner_review'
+gh api repos/ActiveInferenceInstitute/.github/rulesets
+```
+
+The first command shows the effective rules and must print `true` for code-owner
+review to be blocking; the second lists the configured rulesets. Until that readback
+confirms an enabled rule, `CODEOWNERS` does not block merges. Update this section and
+the open item in [`TODO.md`](../../TODO.md) only after an organization owner enables
+the ruleset and the readback confirms it.
 
 ## Retained branches
 

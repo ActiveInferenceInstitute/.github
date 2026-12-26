@@ -85,9 +85,9 @@ establish which code shipped, why a finding disappeared or whether a fix was eff
 ## Reusable workflow inputs
 
 [Revision tests](../../tests/test_workflow_revision.py) run the actual Bash input
-checks from the GNN conformance and readiness workflows. Each input must
-contain exactly one lowercase 40-hex commit identifier. A trailing newline,
-an additional line or a branch name must fail. The tests run just the
+checks from the GNN conformance, readiness and calendar release workflows. Each
+input must contain exactly one lowercase 40-hex commit identifier. A trailing
+newline, an additional line or a branch name must fail. The tests run just the
 input checks and require neither a checkout action nor a hosted runner.
 A valid spelling alone does not establish that the commit exists.
 
@@ -105,9 +105,10 @@ mise exec -- actionlint
 
 `actionlint` 1.7.12 and `shellcheck` 0.11.0 are pinned in [`mise.toml`](../../mise.toml);
 `mise exec --` puts them on `PATH` (run `mise install` once to fetch them).
-`actionlint` validates workflow syntax and expressions under `.github/workflows/`.
-The org tier runs it through `ORG-REUSABLE-WORKFLOWS`. Review workflow action
-pins and version comments against upstream when updating those references.
+`actionlint` validates workflow syntax and expressions under `.github/workflows/`;
+it does not verify that a version comment matches a pinned SHA. The org tier runs
+it through `ORG-REUSABLE-WORKFLOWS`. Review workflow action pins and version
+comments against upstream when updating those references.
 
 ## Typecheck
 

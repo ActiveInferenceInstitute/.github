@@ -148,6 +148,19 @@ not one Dependabot can see, so it does not select an ecosystem; a repository
 with no tracked lockfile fails with `no tracked lock file matches a known
 ecosystem`, naming any ignored lockfile it found on disk.
 
+### `PY-FROZEN` accepts `--frozen` or `--locked`
+
+`PY-FROZEN` requires CI to run `uv sync` with `--frozen` or `--locked`.
+`--locked` asserts that the committed lockfile is current and installs exact
+pinned versions, so it is at least as strict as `--frozen`; both are valid
+witnesses.
+
+### `ORG-CODEOWNERS` follows GitHub's lookup locations
+
+`ORG-CODEOWNERS` accepts a non-empty `CODEOWNERS` in `.github/`, the repository
+root or `docs/`, matching GitHub's resolution order and
+`CORE-INHERIT-CODEOWNERS`.
+
 ## The five statuses
 
 Every criterion resolves to exactly one of:
@@ -192,7 +205,7 @@ inflated up to 100× by untracked generated trees. The rules are in
 | Tier | Includes | Applies |
 |---|---|---|
 | `core` | — | every repository: README, AGENTS, license, gitignore, lock, CI triggers, permissions, timeouts, pinning, concurrency, dependabot, readiness manifest, actionlint |
-| `python-library` | `core` | Python projects with a root `pyproject.toml` and no app entrypoint: UV lock, frozen sync, lock check, Python floor, Ruff `target-version` + `extend-select`, Ruff/mypy/pytest CI, coverage configuration and execution |
+| `python-library` | `core` | Python projects with a root `pyproject.toml` and no app entrypoint: UV lock, locked sync (`--frozen` or `--locked`), lock check, Python floor, Ruff `target-version` + `extend-select`, Ruff/mypy/pytest CI, coverage configuration and execution |
 | `python-service` | `core`, `python-library` | Python projects with an app entrypoint: adds health/readiness endpoints, structured logging, metrics, tracing, env template, runbook and OpenAPI diff |
 | `typescript-node` | `core` | TypeScript/Node projects: strict `tsconfig`, `tsc --noEmit`, lint, formatter check, vitest coverage, build, lockfile and a matched Node pin |
 | `typescript-bun` | `core` | Bun projects: `bun.lock`/`bunfig.toml` signal, pinned Bun version in CI, test, typecheck, lint and build |
@@ -200,40 +213,28 @@ inflated up to 100× by untracked generated trees. The rules are in
 | `julia` | `core` | Julia projects: `Project.toml`, JuliaFormatter, `Pkg.test()` in CI; the Python toolchain is not applied |
 | `notebook` | `core` | Notebook-defined projects: Ruff-clean notebooks, output stripping, and exclusion from type checks and coverage. Declared for future use — no repository currently satisfies the rule |
 | `content-data` | `core` | Content and data repositories: link checks, front-matter checks, and an *inverse* criterion that adding a test framework is a failure |
-| `org` | `core` | the `ActiveInferenceInstitute/.github` repository itself: community-health preservation, CODEOWNERS, FUNDING, the catalogue, checker determinism/tests/exit codes, actionlint-clean workflows, the public-only ledger, and `standards/README.md` |
+| `org` | `core` | the `ActiveInferenceInstitute/.github` repository itself: community-health preservation, CODEOWNERS in `.github/`, the root or `docs/`, FUNDING, the catalogue, checker determinism/tests/exit codes, actionlint-clean workflows, the public-only ledger, and `standards/README.md` |
 
 `ORG-*` criteria apply only to the `org` tier. A criterion never crosses a tier
 boundary by accident: `within` names the tiers that own it.
 
-### The org tier exclusion: `CORE-CI-ON`
+### `CORE-CI-ON` on the org tier
 
 `CORE-CI-ON` requires a repository's own workflows to trigger on
-`pull_request` and on the default branch. The org `.github` repository ships
-`workflow_call`-only reusable workflows **by design** and never declares those
-triggers itself, so the criterion cannot be satisfied there without breaking the
-standard. It is therefore recorded as a **tier exclusion** on `org` in
-`standards/tiers.yaml`, with the reason, and reports `not-applicable`:
-
-```yaml
-org:
-  includes: [core]
-  excludes:
-    - criterion: CORE-CI-ON
-      reason: >-
-        The standard repository ships workflow_call-only reusable workflows by
-        design and never declares push or pull_request triggers itself, so a
-        repository-trigger criterion is unsatisfiable here by construction.
-        Adopters still declare their own push/pull_request triggers in the
-        local workflow that calls the reusable one.
-```
+`pull_request` and on the default branch. The org `.github` repository's
+reusable workflows remain `workflow_call`-only **by design**, but the repository
+itself runs a local `self-ci.yml` workflow on `pull_request` and `push` to
+`main`. `CORE-CI-ON` is therefore measured on the `org` tier like every other
+tier and no exclusion is declared.
 
 An exclusion is **not** a waiver. A waiver excuses a measured failure in one
 repository; an exclusion says the criterion does not apply to a tier by
 construction. Exclusions are declared once here and never leak to another tier.
 The checker rejects an exclusion that names an unknown criterion or a criterion
-that does not apply to the tier. Repositories outside the org tier still measure
-`CORE-CI-ON` normally: delegating a gate to a reusable workflow does not remove
-the adopter's obligation to declare its own `push`/`pull_request` triggers.
+that does not apply to the tier. Repositories outside the org tier measure
+`CORE-CI-ON` the same way: delegating a gate to a reusable workflow does not
+remove the adopter's obligation to declare its own `push`/`pull_request`
+triggers.
 
 ### Known limitation: `CORE-CI-ON` does not check the pushed branch
 

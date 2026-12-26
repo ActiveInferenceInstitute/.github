@@ -36,7 +36,10 @@ jobs:
           PROPOSED: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          if [[ ! "$REVISION" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::revision must be a 40-hex commit SHA"
+            exit 1
+          fi
           if [[ "$GITHUB_REF_TYPE" == tag && "$PROPOSED" != "$GITHUB_REF_NAME" ]]; then
             echo "::error::The proposal must match the triggering tag"
             exit 1

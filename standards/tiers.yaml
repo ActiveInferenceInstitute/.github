@@ -41,17 +41,6 @@ tiers:
   org:
     title: Org .github repository
     includes: [core]
-    # Tier exclusions are data, like criteria. An exclusion is not a waiver: it
-    # says the criterion cannot be met on this tier by construction, and it is
-    # reported not-applicable with the reason below, never as pass or fail.
-    excludes:
-      - criterion: CORE-CI-ON
-        reason: >-
-          The standard repository ships workflow_call-only reusable workflows by
-          design and never declares push or pull_request triggers itself, so a
-          repository-trigger criterion is unsatisfiable here by construction.
-          Adopters still declare their own push/pull_request triggers in the
-          local workflow that calls the reusable one.
 
 criteria:
   # -------------------------------------------------------------------------
@@ -269,9 +258,15 @@ criteria:
     blocking: false
     within: [core]
     spec:
+      # GitHub looks in .github/, then the root, then docs/ for a supported
+      # default community-health file, locally before the org default.
       endpoints:
+        - repos/{repo}/contents/.github/CONTRIBUTING.md
         - repos/{repo}/contents/CONTRIBUTING.md
+        - repos/{repo}/contents/docs/CONTRIBUTING.md
+        - repos/{org}/.github/contents/.github/CONTRIBUTING.md
         - repos/{org}/.github/contents/CONTRIBUTING.md
+        - repos/{org}/.github/contents/docs/CONTRIBUTING.md
 
   - id: CORE-INHERIT-SECURITY
     title: SECURITY.md is present locally or inherited from the org
@@ -279,9 +274,15 @@ criteria:
     blocking: false
     within: [core]
     spec:
+      # GitHub looks in .github/, then the root, then docs/ for a supported
+      # default community-health file, locally before the org default.
       endpoints:
+        - repos/{repo}/contents/.github/SECURITY.md
         - repos/{repo}/contents/SECURITY.md
+        - repos/{repo}/contents/docs/SECURITY.md
+        - repos/{org}/.github/contents/.github/SECURITY.md
         - repos/{org}/.github/contents/SECURITY.md
+        - repos/{org}/.github/contents/docs/SECURITY.md
 
   - id: CORE-INHERIT-CODEOWNERS
     title: CODEOWNERS resolves for this repository
@@ -289,11 +290,12 @@ criteria:
     blocking: false
     within: [core]
     spec:
+      # CODEOWNERS is repository-scoped: GitHub does not inherit it from the
+      # org .github defaults, so only the three repository locations count.
       endpoints:
         - repos/{repo}/contents/.github/CODEOWNERS
         - repos/{repo}/contents/CODEOWNERS
         - repos/{repo}/contents/docs/CODEOWNERS
-        - repos/{org}/.github/contents/.github/CODEOWNERS
 
   # -------------------------------------------------------------------------
   # PY — python-library and python-service
@@ -325,13 +327,13 @@ criteria:
       all_of: ["uv lock --check"]
 
   - id: PY-FROZEN
-    title: CI installs with uv sync --frozen
+    title: CI installs with uv sync --frozen or --locked
     kind: file-contains
     blocking: true
     within: [python-library]
     spec:
       paths: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
-      all_of: ["uv sync[^\\n]*--frozen"]
+      all_of: ["uv sync[^\\n]*(--frozen|--locked)"]
 
   - id: PY-PYTHON-FLOOR
     title: The requires-python floor is exercised by the CI matrix
@@ -860,12 +862,12 @@ criteria:
       non_empty: true
 
   - id: ORG-CODEOWNERS
-    title: CODEOWNERS is present
+    title: CODEOWNERS is present in .github/, root or docs/
     kind: file-exists
     blocking: true
     within: [org]
     spec:
-      paths: [CODEOWNERS, .github/CODEOWNERS]
+      paths: [CODEOWNERS, .github/CODEOWNERS, docs/CODEOWNERS]
       non_empty: true
 
   - id: ORG-FUNDING

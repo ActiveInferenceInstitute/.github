@@ -37,9 +37,10 @@ A repository's tier is decided from **tracked files** (`git ls-files`), never fr
 `content-data` and `org`. `org` is this repository's own tier and adds the `ORG-*` criteria
 (community-health preservation, the catalogue, checker determinism, the public-only ledger).
 
-A tier **exclusion** (`excludes:`) says a criterion does not apply to a tier by construction —
-for example `CORE-CI-ON` on `org`, because this repository deliberately ships
-`workflow_call`-only workflows. An exclusion is not a waiver.
+A tier **exclusion** (`excludes:`) says a criterion does not apply to a tier by construction. An
+exclusion is not a waiver. The org tier currently declares no exclusions: its reusable workflows
+stay `workflow_call`-only, and the repository's local `self-ci.yml` satisfies `CORE-CI-ON` on
+`pull_request` and `push` to `main`.
 
 ## Waivers and the ratchet
 
@@ -86,4 +87,5 @@ tool.
 The contract documents the limitations deliberately left in place — `CORE-CI-ON` does not check
 the pushed branch, `CORE-CI-CONCURRENCY` asks for a decision rather than the value `true`, a
 reusable-workflow call job cannot declare `timeout-minutes`, and the `org` tier does not measure
-the `workflow_call` trigger. See [`../../standards/README.md`](../../standards/README.md) for each.
+that each reusable workflow stays `workflow_call`-only. See
+[`../../standards/README.md`](../../standards/README.md) for each.
