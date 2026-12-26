@@ -578,7 +578,7 @@ def test_capture_table_disagreement_is_high_severity() -> None:
 
 def _git(cwd: Path, *args: str) -> str:
     proc = subprocess.run(
-        ["git", "-C", str(cwd), *args],
+        ["git", "-C", str(cwd), "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
         capture_output=True,
         text=True,
         stdin=subprocess.DEVNULL,
