@@ -98,6 +98,17 @@ class DerivedDisplay:
 
 
 @dataclass(frozen=True)
+class UnresolvedName:
+    """The part of one display known before its first unresolved expression."""
+
+    prefix: str
+    reason: str
+
+
+type CalleeResult = tuple[tuple[str | UnresolvedName, ...] | None, str | None]
+
+
+@dataclass(frozen=True)
 class JobDerivation:
     """One job, with every display name it can report."""
 
@@ -108,8 +119,12 @@ class JobDerivation:
     displays: tuple[DerivedDisplay, ...]
     combos: tuple[tuple[tuple[str, str], ...], ...] | None = None
     matrix_keys: tuple[str, ...] = ()
-    unexpanded: str | None = None
-    unexpanded_prefix: str = ""
+    unresolved: tuple[UnresolvedName, ...] = ()
+
+    @property
+    def unexpanded(self) -> str | None:
+        """First expansion error, if any. The report retains every distinct prefix."""
+        return self.unresolved[0].reason if self.unresolved else None
 
 
 @dataclass(frozen=True)
@@ -238,7 +253,7 @@ def enumerate_matrix(
     return ordered, all_keys, None
 
 
-def _expand_name(template: str, values: Mapping[str, str]) -> tuple[str | None, str | None]:
+def _expand_name(template: str, values: Mapping[str, str]) -> tuple[str, str | None]:
     """Substitute whole ``${{ matrix.<key> }}`` expressions; reject the rest.
 
     Only a bare matrix reference is expanded.  A richer expression (a comparison,
@@ -257,7 +272,7 @@ def _expand_name(template: str, values: Mapping[str, str]) -> tuple[str | None, 
     expanded = EXPRESSION_RE.sub(_replace, template)
     residual = EXPRESSION_RE.search(expanded)
     if residual:
-        return None, f"unexpanded expression: {residual.group(0).strip()}"
+        return expanded[: residual.start()], f"unexpanded expression: {residual.group(0).strip()}"
     return expanded, None
 
 
@@ -266,21 +281,29 @@ def _job_displays(
     job: Mapping[str, Any],
     combos: tuple[tuple[tuple[str, str], ...], ...] | None,
     matrix_error: str | None,
-    uses_resolver: Callable[[str], tuple[tuple[str, ...] | None, str | None]] | None,
-) -> tuple[tuple[DerivedDisplay, ...], str | None]:
+    uses_resolver: Callable[[str], CalleeResult] | None,
+) -> tuple[tuple[DerivedDisplay, ...], tuple[UnresolvedName, ...]]:
+    raw_name = job.get("name")
     if matrix_error is not None:
-        return (), matrix_error
+        # Even a dynamic unnamed matrix reports its job id before the legs.
+        prefix = (
+            raw_name.partition("${{")[0]
+            if isinstance(raw_name, str) and raw_name
+            else f"{job_id} ("
+        )
+        return (), (UnresolvedName(prefix, matrix_error),)
 
     # A reusable caller follows the same naming rules as an ordinary job.
     # Expand its matrix before composing each caller with the callee displays.
-    raw_name = job.get("name")
     names: list[DerivedDisplay] = []
+    unresolved: list[UnresolvedName] = []
     combinations = (None,) if combos is None else combos
     for combo in combinations:
         if isinstance(raw_name, str) and raw_name:
             display, error = _expand_name(raw_name, dict(combo or ()))
-            if display is None:
-                return (), error
+            if error is not None:
+                unresolved.append(UnresolvedName(display, error))
+                continue
             mechanism = "matrix-name" if combo is not None else "name"
         elif combo is not None:
             legs = ", ".join(value for _key, value in combo)
@@ -291,45 +314,46 @@ def _job_displays(
             mechanism = "job_id"
         names.append(DerivedDisplay(display, mechanism, matrix_values=combo))
 
-    if "uses" not in job:
-        return tuple(names), None
+    if "uses" not in job or not names:
+        return tuple(names), tuple(dict.fromkeys(unresolved))
     uses = job["uses"]
-    if not isinstance(uses, str):
-        return (), "uses value is not a string"
-    if uses_resolver is not None:
+    if isinstance(uses, str) and uses_resolver is not None:
         callees, reason = uses_resolver(uses)
+    elif not isinstance(uses, str):
+        callees, reason = None, "uses value is not a string"
     else:
         callees, reason = None, "callee job displays are not resolvable here"
+    if reason is not None or callees is None:
+        callees = (*(callees or ()), UnresolvedName("", reason or "callee not resolvable"))
 
     composites: list[DerivedDisplay] = []
     for caller in names:
         prefix = f"{caller.display} / "
-        for callee in callees or ():
+        for callee in callees:
+            if isinstance(callee, UnresolvedName):
+                unresolved_prefix = prefix + callee.prefix
+                display = unresolved_prefix + "<unresolved callee>"
+                note = callee.reason
+            else:
+                unresolved_prefix = None
+                display = prefix + callee
+                note = "measured composite naming rule"
             composites.append(
                 DerivedDisplay(
-                    display=prefix + callee,
+                    display=display,
                     mechanism="reusable-caller",
                     matrix_values=caller.matrix_values,
-                    note="measured composite naming rule",
+                    note=note,
+                    unresolved_prefix=unresolved_prefix,
                 )
             )
-        if reason is not None or callees is None:
-            composites.append(
-                DerivedDisplay(
-                    display=prefix + "<unresolved callee>",
-                    mechanism="reusable-caller",
-                    matrix_values=caller.matrix_values,
-                    note=reason or "callee not resolvable",
-                    unresolved_prefix=prefix,
-                )
-            )
-    return tuple(composites), None
+    return tuple(composites), tuple(dict.fromkeys(unresolved))
 
 
 def derive_workflow(
     path: str,
     text: str,
-    uses_resolver: Callable[[str], tuple[tuple[str, ...] | None, str | None]] | None = None,
+    uses_resolver: Callable[[str], CalleeResult] | None = None,
     *,
     as_callee: bool = False,
 ) -> WorkflowDerivation:
@@ -362,7 +386,7 @@ def derive_workflow(
                     raw_name=None,
                     has_name=False,
                     displays=(),
-                    unexpanded="job is not a mapping",
+                    unresolved=(UnresolvedName("", "job is not a mapping"),),
                 )
             )
             continue
@@ -376,16 +400,8 @@ def derive_workflow(
             if matrix_error is not None:
                 # No measured legs are available to prove a combination is missing.
                 combos = None
-        displays, unexpanded = _job_displays(job_id, job, combos, matrix_error, uses_resolver)
+        displays, unresolved = _job_displays(job_id, job, combos, matrix_error, uses_resolver)
         raw_name = job.get("name")
-        # Unresolved values can only change the part after a literal prefix.
-        # A dynamic unnamed matrix still reports its own job id before the legs.
-        prefix = ""
-        if unexpanded is not None:
-            if isinstance(raw_name, str) and raw_name:
-                prefix = raw_name.partition("${{")[0]
-            elif matrix_error is not None:
-                prefix = f"{job_id} ("
         derived.append(
             JobDerivation(
                 workflow=path,
@@ -395,8 +411,7 @@ def derive_workflow(
                 displays=displays,
                 combos=combos,
                 matrix_keys=matrix_keys,
-                unexpanded=unexpanded,
-                unexpanded_prefix=prefix,
+                unresolved=unresolved,
             )
         )
     return WorkflowDerivation(path=path, jobs=tuple(derived))
@@ -405,7 +420,7 @@ def derive_workflow(
 def derive_repo_workflows(contents: Mapping[str, str]) -> tuple[WorkflowDerivation, ...]:
     """Derive all workflows in a repository, resolving local reusable callees."""
 
-    def resolver(uses: str) -> tuple[tuple[str, ...] | None, str | None]:
+    def resolver(uses: str) -> CalleeResult:
         if not uses.startswith("./"):
             return None, "remote reusable workflow; callee job displays are not resolvable here"
         callee_path = uses[2:]
@@ -416,12 +431,13 @@ def derive_repo_workflows(contents: Mapping[str, str]) -> tuple[WorkflowDerivati
         if callee.error is not None:
             return None, callee.error
         displays = tuple(sorted(entry["display"] for entry in _all_displays([callee])))
-        unexpanded = _unexpanded_jobs([callee])
-        if unexpanded:
-            return displays, f"{callee_path}: {unexpanded[0]['reason']}"
-        if not displays:
+        unresolved = tuple(
+            UnresolvedName(item["context_prefix"], f"{callee_path}: {item['reason']}")
+            for item in _unexpanded_jobs([callee])
+        )
+        if not displays and not unresolved:
             return None, f"local reusable workflow {callee_path} exposes no job display"
-        return displays, None
+        return displays + unresolved, None
 
     return tuple(
         derive_workflow(path, contents[path], uses_resolver=resolver) for path in sorted(contents)
@@ -464,13 +480,13 @@ def _unexpanded_jobs(workflows: Sequence[WorkflowDerivation]) -> list[dict[str, 
             out.append({"workflow": workflow.path, "reason": workflow.error})
             continue
         for job in workflow.jobs:
-            if job.unexpanded is not None:
+            for name in job.unresolved:
                 out.append(
                     {
                         "workflow": workflow.path,
                         "job_id": job.job_id,
-                        "reason": job.unexpanded,
-                        "context_prefix": job.unexpanded_prefix,
+                        "reason": name.reason,
+                        "context_prefix": name.prefix,
                     }
                 )
             for display in job.displays:

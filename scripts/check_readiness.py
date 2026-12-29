@@ -797,10 +797,12 @@ def evaluate_file_exists(criterion: Criterion, context: EvalContext) -> RunResul
     match_all = spec.get("match") == "all"
     non_empty = bool(spec.get("non_empty", False))
     parses = spec.get("parses")
-    matched = _expand(context, patterns)
+    matched = context.index.expand(patterns)
 
     missing = (
-        [pattern for pattern in patterns if not _expand(context, [pattern])] if match_all else []
+        [pattern for pattern in patterns if not context.index.expand([pattern])]
+        if match_all
+        else []
     )
     if not matched and missing:
         return RunResult("fail", "missing: " + ", ".join(missing))
@@ -813,19 +815,29 @@ def evaluate_file_exists(criterion: Criterion, context: EvalContext) -> RunResul
 
     readable: list[Path] = []
     empty: list[str] = []
+    inaccessible: list[Path] = []
     for path in matched:
+        if path in context.index.inaccessible:
+            inaccessible.append(path)
+            continue
         try:
             if non_empty and path.stat().st_size == 0:
                 empty.append(_relative(path, context.repo_path))
                 continue
         except OSError:
-            return RunResult("unavailable", f"{_relative(path, context.repo_path)}: stat failed")
+            inaccessible.append(path)
+            continue
         readable.append(path)
+
+    # One verified path proves existence for "any". Parsing needs every match.
+    if inaccessible and (match_all or parses or not readable):
+        name = _relative(inaccessible[0], context.repo_path)
+        return RunResult("unavailable", f"{name}: stat failed")
 
     problem = None
     if parses in ("json", "yaml"):
         problem = _required_problem(
-            [(path, _parse_result(path, parses)) for path in readable], context
+            [(path, _parse_result(path, parses)) for path in matched], context
         )
         if problem is not None and problem.status == "unavailable":
             return problem

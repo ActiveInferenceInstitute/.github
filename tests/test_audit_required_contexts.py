@@ -421,6 +421,39 @@ jobs:
     assert [item["code"] for item in findings] == ["context_missing"]
 
 
+@pytest.mark.parametrize("as_caller", [False, True])
+@pytest.mark.parametrize("fruit", ["[apple, pear, plum]", "[pear, plum, apple]"])
+def test_partial_matrix_names_keep_known_legs_and_scope_unknown_ones(
+    as_caller: bool, fruit: str
+) -> None:
+    workflow = """
+jobs:
+  verify:
+    name: ${{ matrix.fruit }} ${{ matrix.color }}
+    strategy:
+      matrix:
+        fruit: FRUIT
+        include: [{fruit: apple, color: green}]
+""".replace("FRUIT", fruit)
+    contents = {WORKFLOW: workflow}
+    if as_caller:
+        contents[WORKFLOW] += "    uses: ./.github/workflows/check.yml\n"
+        contents[".github/workflows/check.yml"] = "on: workflow_call\njobs: {lint: {}}"
+    suffix = " / lint" if as_caller else ""
+    required = [name + suffix for name in ("apple green", "apple pink", "pear pink", "plum red")]
+    report, findings = audit.audit_repo(
+        "Example", "main", [_ruleset(*required)], audit.derive_repo_workflows(contents), "a" * 40
+    )
+    assert report["produced_contexts"] == ["apple green" + suffix]
+    assert report["matches"][0]["matrix_values"] == {"fruit": "apple", "color": "green"}
+    assert report["unmeasured_contexts"] == ["pear pink" + suffix, "plum red" + suffix]
+    assert {f["context"]: f["code"] for f in findings} == {
+        "apple pink" + suffix: "context_missing",
+        "pear pink" + suffix: "context_unmeasured",
+        "plum red" + suffix: "context_unmeasured",
+    }
+
+
 def test_unnamed_matrix_caller_and_independently_triggered_callee() -> None:
     contents = {
         ".github/workflows/check.yml": "on: [workflow_call, push]\njobs: {lint: {}}",
@@ -453,6 +486,10 @@ jobs:
   test:
     strategy:
       matrix: ${{ fromJSON(inputs.matrix) }}
+  build:
+    name: build ${{ matrix.fruit }} ${{ matrix.color }}
+    strategy:
+      matrix: {fruit: [apple, pear], include: [{fruit: apple, color: green}]}
 """,
         WORKFLOW: "jobs: {verify: {uses: ./.github/workflows/check.yml}}",
     }
@@ -460,14 +497,65 @@ jobs:
     report, findings = audit.audit_repo(
         "Example",
         "main",
-        [_ruleset("verify / lint", "verify / test (pear)", "lint")],
+        [
+            _ruleset(
+                "verify / lint",
+                "verify / lint (pear)",
+                "verify / test (pear)",
+                "verify / build apple green",
+                "verify / build apple pink",
+                "verify / build pear pink",
+                "lint",
+            )
+        ],
         workflows,
         "a" * 40,
     )
-    assert report["produced_contexts"] == ["verify / lint"]
+    assert report["produced_contexts"] == ["verify / build apple green", "verify / lint"]
+    assert {item["context_prefix"] for item in report["unexpanded_jobs"]} == {
+        "verify / build pear ",
+        "verify / test (",
+    }
     assert {f["context"]: f["code"] for f in findings} == {
+        "verify / build apple pink": "context_missing",
+        "verify / build pear pink": "context_unmeasured",
+        "verify / lint (pear)": "context_missing",
         "verify / test (pear)": "context_unmeasured",
         "lint": "context_missing",
+    }
+
+
+def test_unresolved_local_child_is_scoped_to_each_caller_leg() -> None:
+    contents = {
+        WORKFLOW: """
+jobs:
+  verify:
+    strategy:
+      matrix: {fruit: [apple, pear]}
+    uses: ./.github/workflows/check.yml
+""",
+        ".github/workflows/check.yml": """
+on: workflow_call
+jobs:
+  test:
+    strategy:
+      matrix: ${{ fromJSON(inputs.matrix) }}
+""",
+    }
+    required = _ruleset("verify (apple)", "verify (apple) / test (x)", "verify (pear) / lint")
+    report, findings = audit.audit_repo(
+        "Example", "main", [required], audit.derive_repo_workflows(contents), "a" * 40
+    )
+    assert report["produced_contexts"] == []
+    assert report["matrix_legs"] == []
+    assert {item["context_prefix"] for item in report["unexpanded_jobs"]} == {
+        "verify (apple) / test (",
+        "verify (pear) / test (",
+    }
+    assert {f["context"]: f["code"] for f in findings} == {
+        "verify (apple)": "context_missing",
+        "verify (apple) / test (x)": "context_unmeasured",
+        "verify (pear) / lint": "context_missing",
     }
 
 

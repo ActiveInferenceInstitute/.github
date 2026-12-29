@@ -257,6 +257,55 @@ def test_file_exists_stat_failure_is_unavailable(
     assert module.gate_exit_code(report) == 3
 
 
+@pytest.mark.parametrize(("blocked", "witness"), [("COPYING", "LICENSE"), ("LICENSE", "COPYING")])
+@pytest.mark.parametrize("lookup", ["lstat", "stat"])
+def test_file_exists_any_keeps_a_verified_alternative(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, blocked: str, witness: str, lookup: str
+) -> None:
+    repo = _make_repo(tmp_path, {blocked: "{}", witness: "{}", "empty": ""})
+    _git(repo, "init", "-q")
+    _git(repo, "add", blocked, witness, "empty")
+    module = _load_checker()
+    paths = ["LICENSE", "COPYING"]
+    spec = {"paths": paths, "non_empty": lookup == "stat"}
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion("CORE-LICENSE", "file-exists", **spec),
+            _criterion("ALL", "file-exists", match="all", **spec),
+            _criterion("PARSE", "file-exists", parses="json", **spec),
+            _criterion(
+                "NONE", "file-exists", paths=[blocked, "empty"], non_empty=True, on_empty="pass"
+            ),
+        ],
+    )
+    original = getattr(Path, lookup)
+
+    def inspect(path: Path, *args: Any, **kwargs: Any) -> os.stat_result:
+        if path == repo / blocked and kwargs.get("follow_symlinks", True):
+            raise PermissionError("metadata denied")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, lookup, inspect)
+    criteria = module.evaluate_repo(module.load_standard(standard), "A/R", repo)["criteria"]
+    assert criteria["CORE-LICENSE"]["status"] == "pass"
+    assert criteria["CORE-LICENSE"]["evidence"] == witness
+    for key in ("ALL", "PARSE", "NONE"):
+        assert criteria[key]["status"] == "unavailable"
+        assert criteria[key]["evidence"] == f"{blocked}: stat failed"
+
+
+@pytest.mark.parametrize(("kind", "invalid"), [("json", ""), ("yaml", "[")])
+def test_file_exists_any_still_parses_every_match(tmp_path: Path, kind: str, invalid: str) -> None:
+    repo = _make_repo(tmp_path, {"a": "{}", "b": invalid})
+    rule = _criterion("PARSE", "file-exists", paths=["a", "b"], non_empty=True, parses=kind)
+    module = _load_checker()
+    standard = module.load_standard(_write_standard(tmp_path, [rule]))
+    entry = module.evaluate_repo(standard, "A/R", repo)["criteria"]["PARSE"]
+    assert entry["status"] == "fail"
+    assert entry["evidence"] == f"b: invalid {kind.upper()}"
+
+
 @pytest.mark.parametrize("kind", ["file-contains", "yaml-path"])
 @pytest.mark.parametrize("match", ["any", "all"])
 def test_stat_failure_keeps_independent_positive_witnesses(
