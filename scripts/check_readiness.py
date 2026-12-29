@@ -806,12 +806,6 @@ def evaluate_file_exists(criterion: Criterion, context: EvalContext) -> RunResul
     )
     if not matched and missing:
         return RunResult("fail", "missing: " + ", ".join(missing))
-    if not matched:
-        declared = _license_from_manifest(spec, context)
-        if declared is not None:
-            return RunResult("pass", declared)
-        detail = "none of: " + ", ".join(patterns) if patterns else "no paths declared"
-        return _empty_result(str(spec.get("on_empty", "fail")), detail)
 
     readable: list[Path] = []
     empty: list[str] = []
@@ -828,6 +822,16 @@ def evaluate_file_exists(criterion: Criterion, context: EvalContext) -> RunResul
             inaccessible.append(path)
             continue
         readable.append(path)
+
+    # A declaration can also prove an "any" rule when the only candidate
+    # paths could not be inspected. It cannot waive a required parse or path.
+    if not matched or (not readable and not empty and not match_all and not parses):
+        declaration = _license_from_manifest(spec, context)
+        if declaration is not None:
+            return declaration
+    if not matched:
+        detail = "none of: " + ", ".join(patterns) if patterns else "no paths declared"
+        return _empty_result(str(spec.get("on_empty", "fail")), detail)
 
     # One verified path proves existence for "any". Parsing needs every match.
     if inaccessible and (match_all or parses or not readable):
@@ -854,34 +858,53 @@ def evaluate_file_exists(criterion: Criterion, context: EvalContext) -> RunResul
     return RunResult("pass", _relative(readable[0], context.repo_path))
 
 
-def _license_from_manifest(spec: dict[str, Any], context: EvalContext) -> str | None:
+def _license_from_manifest(spec: dict[str, Any], context: EvalContext) -> RunResult | None:
+    """Accept any admitted declaration, retaining uncertainty until one is found."""
     declared_in = _as_string_list(spec.get("declared_in"), "declared_in")
-    for path in _expand(context, declared_in):
+    unavailable = None
+    for path in context.index.expand(declared_in):
         name = _relative(path, context.repo_path)
-        if name.endswith(".json"):
-            try:
-                document = json.loads(path.read_text(encoding="utf-8"))
-            except OSError, json.JSONDecodeError:
-                continue
-            if isinstance(document, dict) and document.get("license"):
-                return f"{name}:license"
+        if path in context.index.inaccessible:
+            unavailable = unavailable or RunResult("unavailable", f"{name}: stat failed")
             continue
-        text = _read_text(path) or ""
+        text = _read_text(path, strict=True)
+        if text is None:
+            unavailable = unavailable or RunResult(
+                "unavailable", f"{name}: unreadable or oversized"
+            )
+            continue
         try:
-            document = yaml.safe_load(text)
-        except yaml.YAMLError:
-            document = None
-        if isinstance(document, dict):
-            project = document.get("project")
-            if isinstance(project, dict) and project.get("license"):
-                return f"{name}:project.license"
-            tool = document.get("tool")
-            if isinstance(tool, dict):
-                poetry = tool.get("poetry")
-                if isinstance(poetry, dict) and poetry.get("license"):
-                    return f"{name}:tool.poetry.license"
-        if re.search(r"(?m)^\s*license\s*=", text):
-            return f"{name}:license"
+            field_name = _license_field(name, text)
+        except ValueError, OverflowError, RecursionError:
+            unavailable = unavailable or RunResult("unavailable", f"{name}: decoder limit")
+            continue
+        if field_name is not None:
+            return RunResult("pass", f"{name}:{field_name}")
+    return unavailable
+
+
+def _license_field(name: str, text: str) -> str | None:
+    if name.endswith(".json"):
+        try:
+            document = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+        return "license" if isinstance(document, dict) and document.get("license") else None
+    try:
+        document = yaml.safe_load(text)
+    except yaml.YAMLError:
+        document = None
+    if isinstance(document, dict):
+        project = document.get("project")
+        if isinstance(project, dict) and project.get("license"):
+            return "project.license"
+        tool = document.get("tool")
+        if isinstance(tool, dict):
+            poetry = tool.get("poetry")
+            if isinstance(poetry, dict) and poetry.get("license"):
+                return "tool.poetry.license"
+    if re.search(r"(?m)^\s*license\s*=", text):
+        return "license"
     return None
 
 

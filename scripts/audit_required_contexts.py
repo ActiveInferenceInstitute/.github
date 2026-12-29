@@ -77,7 +77,9 @@ CONTRACT_MATRIX_CONTEXTS = (
 )
 
 MATRIX_CONTEXT_RE = re.compile(r"^(?P<base>.+) \((?P<legs>[^()]*)\)$")
-EXPRESSION_RE = re.compile(r"\$\{\{(?P<body>.*?)\}\}", re.DOTALL)
+# A closing pair inside a quoted string belongs to the expression (for
+# example a format string). Doubled apostrophes form adjacent quoted spans.
+EXPRESSION_RE = re.compile(r"\$\{\{(?P<body>(?:[^'}]|\}(?!\})|'[^']*')*)\}\}")
 MATRIX_DOT_RE = re.compile(r"matrix\.(?P<key>[A-Za-z0-9_-]+)")
 MATRIX_INDEX_RE = re.compile(r"matrix\[\s*['\"](?P<key>[^'\"]+)['\"]\s*\]")
 
@@ -94,14 +96,18 @@ class DerivedDisplay:
     mechanism: str
     matrix_values: tuple[tuple[str, str], ...] | None = None
     note: str | None = None
-    unresolved_prefix: str | None = None
+    placeholder: bool = False
 
 
 @dataclass(frozen=True)
 class UnresolvedName:
-    """The part of one display known before its first unresolved expression."""
+    """Ordered literal fragments separated by unknown expressions.
 
-    prefix: str
+    The outer fragments anchor the start and end. A single fragment is
+    a fixed name whose matrix may or may not produce a job.
+    """
+
+    parts: tuple[str, ...]
     reason: str
 
 
@@ -123,7 +129,7 @@ class JobDerivation:
 
     @property
     def unexpanded(self) -> str | None:
-        """First expansion error, if any. The report retains every distinct prefix."""
+        """First expansion error, if any. The report retains every possible name."""
         return self.unresolved[0].reason if self.unresolved else None
 
 
@@ -253,7 +259,7 @@ def enumerate_matrix(
     return ordered, all_keys, None
 
 
-def _expand_name(template: str, values: Mapping[str, str]) -> tuple[str, str | None]:
+def _expand_name(template: str, values: Mapping[str, str]) -> str | UnresolvedName:
     """Substitute whole ``${{ matrix.<key> }}`` expressions; reject the rest.
 
     Only a bare matrix reference is expanded.  A richer expression (a comparison,
@@ -272,26 +278,27 @@ def _expand_name(template: str, values: Mapping[str, str]) -> tuple[str, str | N
     expanded = EXPRESSION_RE.sub(_replace, template)
     residual = EXPRESSION_RE.search(expanded)
     if residual:
-        return expanded[: residual.start()], f"unexpanded expression: {residual.group(0).strip()}"
-    return expanded, None
+        # The captured expression bodies occupy the odd split positions.
+        parts = tuple(EXPRESSION_RE.split(expanded)[::2])
+        return UnresolvedName(parts, f"unexpanded expression: {residual.group(0).strip()}")
+    return expanded
 
 
-def _job_displays(
+def _job_names(
     job_id: str,
     job: Mapping[str, Any],
     combos: tuple[tuple[tuple[str, str], ...], ...] | None,
     matrix_error: str | None,
-    uses_resolver: Callable[[str], CalleeResult] | None,
 ) -> tuple[tuple[DerivedDisplay, ...], tuple[UnresolvedName, ...]]:
     raw_name = job.get("name")
     if matrix_error is not None:
-        # Even a dynamic unnamed matrix reports its job id before the legs.
-        prefix = (
-            raw_name.partition("${{")[0]
-            if isinstance(raw_name, str) and raw_name
-            else f"{job_id} ("
-        )
-        return (), (UnresolvedName(prefix, matrix_error),)
+        parts: tuple[str, ...]
+        if isinstance(raw_name, str) and raw_name:
+            partial = _expand_name(raw_name, {})
+            parts = partial.parts if isinstance(partial, UnresolvedName) else (partial,)
+        else:
+            parts = (f"{job_id} (", ")")
+        return (), (UnresolvedName(parts, matrix_error),)
 
     # A reusable caller follows the same naming rules as an ordinary job.
     # Expand its matrix before composing each caller with the callee displays.
@@ -300,9 +307,9 @@ def _job_displays(
     combinations = (None,) if combos is None else combos
     for combo in combinations:
         if isinstance(raw_name, str) and raw_name:
-            display, error = _expand_name(raw_name, dict(combo or ()))
-            if error is not None:
-                unresolved.append(UnresolvedName(display, error))
+            display = _expand_name(raw_name, dict(combo or ()))
+            if isinstance(display, UnresolvedName):
+                unresolved.append(display)
                 continue
             mechanism = "matrix-name" if combo is not None else "name"
         elif combo is not None:
@@ -314,8 +321,19 @@ def _job_displays(
             mechanism = "job_id"
         names.append(DerivedDisplay(display, mechanism, matrix_values=combo))
 
-    if "uses" not in job or not names:
-        return tuple(names), tuple(dict.fromkeys(unresolved))
+    return tuple(names), tuple(dict.fromkeys(unresolved))
+
+
+def _job_displays(
+    job_id: str,
+    job: Mapping[str, Any],
+    combos: tuple[tuple[tuple[str, str], ...], ...] | None,
+    matrix_error: str | None,
+    uses_resolver: Callable[[str], CalleeResult] | None,
+) -> tuple[tuple[DerivedDisplay, ...], tuple[UnresolvedName, ...]]:
+    names, unresolved = _job_names(job_id, job, combos, matrix_error)
+    if "uses" not in job or not (names or unresolved):
+        return names, unresolved
     uses = job["uses"]
     if isinstance(uses, str) and uses_resolver is not None:
         callees, reason = uses_resolver(uses)
@@ -324,30 +342,43 @@ def _job_displays(
     else:
         callees, reason = None, "callee job displays are not resolvable here"
     if reason is not None or callees is None:
-        callees = (*(callees or ()), UnresolvedName("", reason or "callee not resolvable"))
+        callees = (*(callees or ()), UnresolvedName(("", ""), reason or "callee not resolvable"))
 
     composites: list[DerivedDisplay] = []
-    for caller in names:
-        prefix = f"{caller.display} / "
-        for callee in callees:
-            if isinstance(callee, UnresolvedName):
-                unresolved_prefix = prefix + callee.prefix
-                display = unresolved_prefix + "<unresolved callee>"
-                note = callee.reason
-            else:
-                unresolved_prefix = None
-                display = prefix + callee
-                note = "measured composite naming rule"
+    possible: list[UnresolvedName] = []
+    callers: tuple[DerivedDisplay | UnresolvedName, ...] = (*names, *unresolved)
+    for caller, callee in itertools.product(callers, callees):
+        if isinstance(caller, DerivedDisplay) and isinstance(callee, str):
             composites.append(
                 DerivedDisplay(
-                    display=display,
+                    display=f"{caller.display} / {callee}",
                     mechanism="reusable-caller",
                     matrix_values=caller.matrix_values,
-                    note=note,
-                    unresolved_prefix=unresolved_prefix,
+                    note="measured composite naming rule",
                 )
             )
-    return tuple(composites), tuple(dict.fromkeys(unresolved))
+            continue
+
+        # Bind the separator to both adjacent literals. When both names
+        # contain holes this entire middle fragment must still occur intact.
+        left = caller.parts if isinstance(caller, UnresolvedName) else (caller.display,)
+        right = callee.parts if isinstance(callee, UnresolvedName) else (callee,)
+        parts = (*left[:-1], f"{left[-1]} / {right[0]}", *right[1:])
+        detail = "; ".join(n.reason for n in (caller, callee) if isinstance(n, UnresolvedName))
+        possible.append(UnresolvedName(parts, detail))
+        if isinstance(caller, DerivedDisplay):
+            # Preserve the diagnostic display for a known caller. Only fully
+            # resolved composites are included in the set of producers.
+            composites.append(
+                DerivedDisplay(
+                    display="<unresolved callee>".join(parts),
+                    mechanism="reusable-caller",
+                    matrix_values=caller.matrix_values,
+                    note=detail,
+                    placeholder=True,
+                )
+            )
+    return tuple(composites), tuple(dict.fromkeys(possible))
 
 
 def derive_workflow(
@@ -386,7 +417,7 @@ def derive_workflow(
                     raw_name=None,
                     has_name=False,
                     displays=(),
-                    unresolved=(UnresolvedName("", "job is not a mapping"),),
+                    unresolved=(UnresolvedName(("", ""), "job is not a mapping"),),
                 )
             )
             continue
@@ -432,8 +463,9 @@ def derive_repo_workflows(contents: Mapping[str, str]) -> tuple[WorkflowDerivati
             return None, callee.error
         displays = tuple(sorted(entry["display"] for entry in _all_displays([callee])))
         unresolved = tuple(
-            UnresolvedName(item["context_prefix"], f"{callee_path}: {item['reason']}")
-            for item in _unexpanded_jobs([callee])
+            UnresolvedName(name.parts, f"{callee_path}: {name.reason}")
+            for job in callee.jobs
+            for name in job.unresolved
         )
         if not displays and not unresolved:
             return None, f"local reusable workflow {callee_path} exposes no job display"
@@ -454,7 +486,7 @@ def _all_displays(workflows: Sequence[WorkflowDerivation]) -> list[dict[str, Any
     for workflow in workflows:
         for job in workflow.jobs:
             for display in job.displays:
-                if display.unresolved_prefix is not None:
+                if display.placeholder:
                     continue
                 produced.append(
                     {
@@ -473,8 +505,8 @@ def _all_displays(workflows: Sequence[WorkflowDerivation]) -> list[dict[str, Any
     return produced
 
 
-def _unexpanded_jobs(workflows: Sequence[WorkflowDerivation]) -> list[dict[str, str]]:
-    out: list[dict[str, str]] = []
+def _unexpanded_jobs(workflows: Sequence[WorkflowDerivation]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
     for workflow in workflows:
         if workflow.error is not None:
             out.append({"workflow": workflow.path, "reason": workflow.error})
@@ -486,25 +518,42 @@ def _unexpanded_jobs(workflows: Sequence[WorkflowDerivation]) -> list[dict[str, 
                         "workflow": workflow.path,
                         "job_id": job.job_id,
                         "reason": name.reason,
-                        "context_prefix": name.prefix,
+                        "context_prefix": name.parts[0],
+                        "context_suffix": name.parts[-1],
+                        "context_parts": list(name.parts),
                     }
                 )
-            for display in job.displays:
-                if display.unresolved_prefix is not None:
-                    out.append(
-                        {
-                            "workflow": workflow.path,
-                            "job_id": job.job_id,
-                            "reason": display.note or "callee not resolvable",
-                            "context_prefix": display.unresolved_prefix,
-                        }
-                    )
     return out
 
 
-def _could_be_unexpanded(context: str, jobs: Sequence[Mapping[str, str]]) -> bool:
-    """An empty prefix leaves the whole name unknown, as for a YAML parse error."""
-    return any(context.startswith(job.get("context_prefix", "")) for job in jobs)
+def _fits_name(context: str, parts: Sequence[str]) -> bool:
+    """Match literal fragments in order, without overlap or regex interpretation."""
+    if len(parts) == 1:
+        return context == parts[0]
+    if not context.startswith(parts[0]) or not context.endswith(parts[-1]):
+        return False
+    start = len(parts[0])
+    end = len(context) - len(parts[-1])
+    if start > end:
+        return False
+    # Taking the earliest occurrence leaves the most room for later fragments.
+    for literal in parts[1:-1]:
+        index = context.find(literal, start, end)
+        if index == -1:
+            return False
+        start = index + len(literal)
+    return True
+
+
+def _could_be_unexpanded(context: str, jobs: Sequence[Mapping[str, Any]]) -> bool:
+    """A failed workflow parse has no constraints. Older reports only recorded prefixes."""
+    for job in jobs:
+        parts = job.get("context_parts")
+        if parts is None:
+            parts = (job.get("context_prefix", ""), job.get("context_suffix", ""))
+        if _fits_name(context, parts):
+            return True
+    return False
 
 
 def matrix_leg_check(

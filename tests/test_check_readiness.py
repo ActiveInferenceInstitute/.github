@@ -585,6 +585,121 @@ def test_manifest_license_uses_only_admitted_index_paths(
 
 
 @pytest.mark.parametrize(
+    ("blocked", "witness"),
+    [("package.json", "pyproject.toml"), ("pyproject.toml", "package.json")],
+)
+@pytest.mark.parametrize("failure", ["lstat", "read", "utf8", "oversized"])
+def test_manifest_license_retains_a_witness_or_reports_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, blocked: str, witness: str, failure: str
+) -> None:
+    module = _load_checker()
+    shipped = module.load_standard(SHIPPED_STANDARD).criteria_by_id["CORE-LICENSE"]
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion("CORE-LICENSE", "file-exists", **shipped.spec),
+            _criterion(
+                "UNKNOWN",
+                "file-exists",
+                path="LICENSE",
+                declared_in=[blocked, "empty.json"],
+                on_empty="pass",
+            ),
+            _criterion(
+                "EMPTY",
+                "file-exists",
+                path="LICENSE",
+                declared_in=["empty.json"],
+                on_empty="not-applicable",
+            ),
+        ],
+    )
+    repo = _make_repo(
+        tmp_path,
+        {
+            "package.json": '{"license": "MIT"}\n',
+            "pyproject.toml": '[project]\nlicense = "MIT"\n',
+            "empty.json": "{}",
+        },
+    )
+    _git(repo, "init", "-q")
+    _git(repo, "add", blocked, witness, "empty.json")
+    target = repo / blocked
+    if failure == "lstat":
+        lstat = Path.lstat
+
+        def inspect(path: Path) -> os.stat_result:
+            if path == target:
+                raise PermissionError("metadata denied")
+            return lstat(path)
+
+        monkeypatch.setattr(Path, "lstat", inspect)
+    elif failure == "read":
+        read_text = Path.read_text
+
+        def read(path: Path, *args: Any, **kwargs: Any) -> str:
+            if path == target:
+                raise PermissionError("read denied")
+            return read_text(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", read)
+    elif failure == "utf8":
+        target.write_bytes(target.read_bytes().replace(b"MIT", b"MIT\xff"))
+    else:
+        monkeypatch.setattr(module, "MAX_TEXT_BYTES", 100)
+        target.write_bytes(target.read_bytes() + b" " * 101)
+
+    report = module.build_single_report(
+        module.load_standard(standard),
+        "A/R",
+        repo,
+        tier="core",
+        github=False,
+        today=None,
+        github_client=None,
+    )
+    criteria = report["repos"]["A/R"]["criteria"]
+    assert criteria["CORE-LICENSE"]["status"] == "pass"
+    assert criteria["CORE-LICENSE"]["evidence"] == f"{witness}:license"
+    assert criteria["UNKNOWN"]["status"] == "unavailable"
+    assert criteria["UNKNOWN"]["evidence"].startswith(blocked + ":")
+    assert criteria["EMPTY"]["status"] == "not-applicable"
+    assert module.gate_exit_code(report) == 3
+
+
+def test_manifest_license_can_only_replace_an_optional_inaccessible_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _make_repo(tmp_path, {"LICENSE": "{}", "package.json": '{"license":"MIT"}'})
+    _git(repo, "init", "-q")
+    _git(repo, "add", "LICENSE", "package.json")
+    module = _load_checker()
+    spec = {"path": "LICENSE", "declared_in": ["package.json"]}
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion("ANY", "file-exists", **spec),
+            _criterion("ALL", "file-exists", match="all", **spec),
+            _criterion("PARSE", "file-exists", parses="json", **spec),
+        ],
+    )
+    lstat = Path.lstat
+
+    def inspect(path: Path) -> os.stat_result:
+        if path == repo / "LICENSE":
+            raise PermissionError("metadata denied")
+        return lstat(path)
+
+    monkeypatch.setattr(Path, "lstat", inspect)
+    criteria = module.evaluate_repo(module.load_standard(standard), "A/R", repo)["criteria"]
+    assert criteria["ANY"]["status"] == "pass"
+    assert criteria["ANY"]["evidence"] == "package.json:license"
+    for key in ("ALL", "PARSE"):
+        assert criteria[key]["status"] == "unavailable"
+        assert criteria[key]["evidence"] == "LICENSE: stat failed"
+
+
+@pytest.mark.parametrize(
     ("manifest", "tier", "error"),
     [
         ({"tier": "unknown"}, None, "declares unknown tier"),
