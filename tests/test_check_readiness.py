@@ -798,6 +798,56 @@ def test_file_contains_floor_in_ci(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.parametrize("witness", [True, False])
+@pytest.mark.parametrize(("blocked", "bad_read"), [("a.yml", False), ("z.yaml", True)])
+def test_cross_file_witnesses_survive_workflow_metadata_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, witness: bool, blocked: str, bad_read: bool
+) -> None:
+    module = _load_checker()
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion("FLOOR", "file-contains", path="pyproject.toml", floor_in_ci=True),
+            _criterion("HOST", "file-contains", path="CNAME", cname_match=True),
+            _criterion("NODE", "file-contains", path=".nvmrc", node_pin=True),
+            _criterion(
+                "COVER", "file-contains", path="pyproject.toml", coverage_threshold_match=True
+            ),
+        ],
+    )
+    declarations = (
+        "python: '3.12'\nnode: '22'\nhost: example.org\nrun: pytest --cov-fail-under=90\n"
+    )
+    denied = f".github/workflows/{blocked}"
+    repo = _make_repo(
+        tmp_path,
+        {
+            "pyproject.toml": 'requires-python = ">=3.12"\nfail_under = 90\n',
+            "CNAME": "example.org\n",
+            ".nvmrc": "22\n",
+            denied: declarations,
+            ".github/workflows/ci.yml": declarations if witness else "run: pytest\n",
+        },
+    )
+    if bad_read:
+        (repo / ".github/workflows/bad.yml").write_bytes(b"\xff")
+    lstat = Path.lstat
+
+    def inspect(path: Path) -> os.stat_result:
+        if path == repo / denied:
+            raise PermissionError("metadata denied")
+        return lstat(path)
+
+    monkeypatch.setattr(Path, "lstat", inspect)
+    criteria = module.evaluate_repo(module.load_standard(standard), "A/R", repo)["criteria"]
+    for key in ("FLOOR", "HOST", "NODE"):
+        assert criteria[key]["status"] == ("pass" if witness else "unavailable")
+    assert criteria["COVER"]["status"] == "unavailable"
+    assert denied in criteria["COVER"]["evidence"]
+    if bad_read:
+        assert ".github/workflows/bad.yml" in criteria["COVER"]["evidence"]
+
+
 @pytest.mark.parametrize(
     ("declared", "enforced", "expected"),
     [

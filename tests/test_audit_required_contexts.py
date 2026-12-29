@@ -378,6 +378,99 @@ jobs:
     ]
 
 
+@pytest.mark.parametrize(
+    "trigger",
+    [
+        "on: workflow_call",
+        "'on': [workflow_call]",
+        "on: {workflow_call: {inputs: {}}}",
+    ],
+)
+def test_matrix_caller_expands_includes_without_bare_callee_producers(trigger: str) -> None:
+    callee = ".github/workflows/check.yml"
+    contents = {
+        callee: trigger + "\njobs: {lint: {}, tests: {name: Run tests}}",
+        WORKFLOW: """
+on: push
+jobs:
+  verify:
+    name: ${{ matrix.fruit }} ${{ matrix.color }}
+    strategy:
+      matrix:
+        fruit: [apple, pear]
+        include:
+          - color: green
+          - fruit: pear
+            color: pink
+    uses: ./.github/workflows/check.yml
+""",
+    }
+    workflows = audit.derive_repo_workflows(contents)
+    report, findings = audit.audit_repo(
+        "Example", "main", [_ruleset("pear pink / lint", "lint")], workflows, "a" * 40
+    )
+    assert report["workflows_read"] == sorted(contents)
+    assert report["produced_contexts"] == [
+        "apple green / Run tests",
+        "apple green / lint",
+        "pear pink / Run tests",
+        "pear pink / lint",
+    ]
+    assert report["matches"][0]["matrix_values"] == {"fruit": "pear", "color": "pink"}
+    assert report["missing_contexts"] == ["lint"]
+    assert [item["code"] for item in findings] == ["context_missing"]
+
+
+def test_unnamed_matrix_caller_and_independently_triggered_callee() -> None:
+    contents = {
+        ".github/workflows/check.yml": "on: [workflow_call, push]\njobs: {lint: {}}",
+        WORKFLOW: """
+jobs:
+  verify:
+    strategy:
+      matrix: {fruit: [apple, pear], include: [{color: green}]}
+    uses: ./.github/workflows/check.yml
+""",
+    }
+    workflows = audit.derive_repo_workflows(contents)
+    report, findings = audit.audit_repo(
+        "Example", "main", [_ruleset("verify (pear, green) / lint", "lint")], workflows, "a" * 40
+    )
+    assert not findings
+    assert report["produced_contexts"] == [
+        "lint",
+        "verify (apple, green) / lint",
+        "verify (pear, green) / lint",
+    ]
+
+
+def test_partial_reusable_callee_keeps_known_names_and_unmeasured_alternatives() -> None:
+    contents = {
+        ".github/workflows/check.yml": """
+on: workflow_call
+jobs:
+  lint: {}
+  test:
+    strategy:
+      matrix: ${{ fromJSON(inputs.matrix) }}
+""",
+        WORKFLOW: "jobs: {verify: {uses: ./.github/workflows/check.yml}}",
+    }
+    workflows = audit.derive_repo_workflows(contents)
+    report, findings = audit.audit_repo(
+        "Example",
+        "main",
+        [_ruleset("verify / lint", "verify / test (pear)", "lint")],
+        workflows,
+        "a" * 40,
+    )
+    assert report["produced_contexts"] == ["verify / lint"]
+    assert {f["context"]: f["code"] for f in findings} == {
+        "verify / test (pear)": "context_unmeasured",
+        "lint": "context_missing",
+    }
+
+
 def test_remote_reusable_caller_cannot_reproduce_a_bare_context() -> None:
     derived = _workflow(
         """
@@ -514,6 +607,55 @@ jobs:
     assert "context_missing" in codes
 
 
+@pytest.mark.parametrize(
+    ("alternative", "expected"),
+    [
+        ("strategy: {matrix: {fruit: [pear]}}", []),
+        ("name: test (${{ matrix.fruit }})\n    strategy: {matrix: {fruit: [pear]}}", []),
+        ("name: test (pear)", []),
+        ("strategy: {matrix: '${{ fromJSON(inputs.matrix) }}'}", ["context_unmeasured"]),
+        ("strategy: {matrix: {fruit: [plum]}}", ["context_missing", "matrix_leg_missing"]),
+    ],
+)
+def test_matrix_findings_consider_all_alternative_producers(
+    alternative: str, expected: list[str]
+) -> None:
+    contents = {
+        WORKFLOW: "jobs: {test: {strategy: {matrix: {fruit: [apple]}}}}",
+        ".github/workflows/other.yml": f"jobs:\n  test:\n    {alternative}\n",
+    }
+    workflows = audit.derive_repo_workflows(contents)
+    assert all(workflow.error is None for workflow in workflows)
+    report, findings = audit.audit_repo(
+        "Example", "main", [_ruleset("test (pear)")], workflows, "a" * 40
+    )
+    assert [item["code"] for item in findings] == expected
+    assert bool(report["matches"]) == (not expected)
+    assert report["matrix_legs"][0]["candidates"][0]["exact_combination"] is False
+
+
+def test_unresolved_matrix_does_not_hide_a_different_jobs_missing_leg() -> None:
+    report, findings = _audit(
+        """
+jobs:
+  test:
+    strategy:
+      matrix: ${{ fromJSON(inputs.matrix) }}
+  lint:
+    strategy:
+      matrix: {fruit: [apple]}
+""",
+        "test (pear)",
+        "lint (pear)",
+    )
+    assert report["unmeasured_contexts"] == ["test (pear)"]
+    assert {(item["context"], item["code"]) for item in findings} == {
+        ("test (pear)", "context_unmeasured"),
+        ("lint (pear)", "context_missing"),
+        ("lint (pear)", "matrix_leg_missing"),
+    }
+
+
 def test_literal_name_context_has_no_matrix_leg_finding() -> None:
     _report, findings = _audit(
         """
@@ -627,6 +769,75 @@ def test_capture_historical_claim_that_is_still_true_is_high_severity() -> None:
         finding["code"] == "capture_historical_claim_still_true" and finding["severity"] == "high"
         for finding in findings
     )
+
+
+@pytest.mark.parametrize("exact", [False, True])
+def test_historical_claim_respects_unexpanded_alternatives(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, exact: bool
+) -> None:
+    scope = _fake_scope(tmp_path, [("Example", "Example")])
+    (tmp_path / "Example").mkdir()
+    capture = tmp_path / "capture.md"
+    capture.write_text(
+        CAPTURE.replace("Active_Fedference", "Example")
+        .replace("fundamentals", "Example")
+        .replace("Repos with a required context: **2**", "Repos with a required context: **1**")
+        .replace("gnn conformance (pinned)", "test (pear)"),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(audit, "gh_json", lambda _path, timeout=0: {"default_branch": "main"})
+    monkeypatch.setattr(
+        audit,
+        "fetch_rulesets",
+        lambda _slug, _branch: [_ruleset("Fast source checks", "test (pear)")],
+    )
+    contents = {
+        WORKFLOW: """
+jobs:
+  lint: {name: Fast source checks}
+  test:
+    strategy:
+      matrix: ${{ fromJSON(inputs.matrix) }}
+""",
+        ".github/workflows/other.yml": "jobs: {test: {strategy: {matrix: {fruit: [apple]}}}}",
+    }
+    if exact:
+        contents[".github/workflows/exact.yml"] = (
+            "jobs: {test: {strategy: {matrix: {fruit: [pear]}}}}"
+        )
+    report = audit.build_report(
+        scope,
+        tmp_path,
+        capture_path=capture,
+        expect_repos=1,
+        expect_distinct=2,
+        fetch=False,
+        git_reader=lambda *_args, **_kwargs: (contents, "a" * 40, None),
+    )
+    assert audit.report_exit_code(report) == (0 if exact else 3)
+    assert report["summary"]["contexts_matched"] == (2 if exact else 1)
+    assert report["summary"]["contexts_missing"] == 0
+    assert report["summary"]["contexts_unmeasured"] == (0 if exact else 1)
+    assert report["contract"]["unmeasured_repos"] == ([] if exact else ["Example"])
+    assert "MISSING test (pear)" not in audit.render_human(report)
+    history = report["capture"]["historical"][0]
+    assert history["resolved"] is (True if exact else None)
+    assert history["capture_was_stale"] is (True if exact else None)
+    assert report["capture"]["matches_live"] is True
+    assert all(item["severity"] == "unavailable" for item in report["findings"])
+
+
+@pytest.mark.parametrize("rules_known", [False, True])
+def test_unavailable_historical_evidence_is_not_a_capture_mismatch(rules_known: bool) -> None:
+    capture = audit.parse_capture(CAPTURE)
+    required = ["gnn conformance (pinned)"] if rules_known else []
+    live = {"Active_Fedference": ["Fast source checks"], "fundamentals": required}
+    reports = {"fundamentals": {"required_contexts": required, "unavailable": "read failed"}}
+    comparison, findings = audit.compare_capture(capture, live, reports)
+    assert comparison["historical"][0]["resolved"] is None
+    assert comparison["matches_live"] is (True if rules_known else None)
+    assert comparison["differences"] == []
+    assert findings and all(item["severity"] == "unavailable" for item in findings)
 
 
 def test_capture_table_disagreement_is_high_severity() -> None:
@@ -953,6 +1164,53 @@ jobs:
     codes = {item["code"] for item in report["findings"]}
     assert "context_unmeasured" in codes and "matrix_leg_missing" not in codes
     assert audit.report_exit_code(report) == 3
+
+
+def test_alternative_matrix_producers_and_partial_measurements_are_counted_per_context(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scope = _fake_scope(tmp_path, [("Example", "Example")])
+    (tmp_path / "Example").mkdir()
+    monkeypatch.setattr(audit, "gh_json", lambda _path, timeout=0: {"default_branch": "main"})
+    monkeypatch.setattr(
+        audit,
+        "fetch_rulesets",
+        lambda _slug, _branch: [_ruleset("validate (3.11)", "gate / lint", "lint")],
+    )
+    contents = {
+        WORKFLOW: """
+jobs:
+  literal: {name: validate (3.11)}
+  gate: {uses: org/other/.github/workflows/check.yml@main}
+""",
+        ".github/workflows/python.yml": """
+jobs:
+  validate:
+    strategy:
+      matrix: {python: ['3.11']}
+""",
+    }
+    report = audit.build_report(
+        scope,
+        tmp_path,
+        capture_path=None,
+        expect_repos=1,
+        expect_distinct=3,
+        fetch=False,
+        git_reader=lambda *_args, **_kwargs: (contents, "a" * 40, None),
+    )
+    assert audit.report_exit_code(report) == 1
+    assert report["summary"]["contexts_matched"] == 1
+    assert report["summary"]["contexts_missing"] == 1
+    assert report["summary"]["contexts_unmeasured"] == 1
+    assert report["repos"]["Example"]["produced_contexts"] == ["validate (3.11)"]
+    assert {f["context"]: f["code"] for f in report["findings"]} == {
+        "gate / lint": "context_unmeasured",
+        "lint": "context_missing",
+    }
+    entry = next(c for c in report["matrix_contract"] if c["context"] == "validate (3.11)")
+    assert entry["matrix_produced"] is True
+    assert entry["legs_present"] is True
 
 
 def test_report_is_unavailable_when_a_working_copy_is_missing(

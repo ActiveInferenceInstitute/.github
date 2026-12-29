@@ -94,6 +94,7 @@ class DerivedDisplay:
     mechanism: str
     matrix_values: tuple[tuple[str, str], ...] | None = None
     note: str | None = None
+    unresolved_prefix: str | None = None
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,7 @@ class JobDerivation:
     combos: tuple[tuple[tuple[str, str], ...], ...] | None = None
     matrix_keys: tuple[str, ...] = ()
     unexpanded: str | None = None
+    unexpanded_prefix: str = ""
 
 
 @dataclass(frozen=True)
@@ -266,95 +268,70 @@ def _job_displays(
     matrix_error: str | None,
     uses_resolver: Callable[[str], tuple[tuple[str, ...] | None, str | None]] | None,
 ) -> tuple[tuple[DerivedDisplay, ...], str | None]:
-    raw_name = job.get("name")
-    has_name = isinstance(raw_name, str) and bool(raw_name)
-    name = raw_name if has_name else None
-
     if matrix_error is not None:
         return (), matrix_error
 
-    if "uses" in job:
-        caller = name or job_id
-        uses = job["uses"]
-        if not isinstance(uses, str):
-            return (), "uses value is not a string"
-        if uses_resolver is None:
-            return (
+    # A reusable caller follows the same naming rules as an ordinary job.
+    # Expand its matrix before composing each caller with the callee displays.
+    raw_name = job.get("name")
+    names: list[DerivedDisplay] = []
+    combinations = (None,) if combos is None else combos
+    for combo in combinations:
+        if isinstance(raw_name, str) and raw_name:
+            display, error = _expand_name(raw_name, dict(combo or ()))
+            if display is None:
+                return (), error
+            mechanism = "matrix-name" if combo is not None else "name"
+        elif combo is not None:
+            legs = ", ".join(value for _key, value in combo)
+            display = f"{job_id} ({legs})"
+            mechanism = "matrix-job-id"
+        else:
+            display = job_id
+            mechanism = "job_id"
+        names.append(DerivedDisplay(display, mechanism, matrix_values=combo))
+
+    if "uses" not in job:
+        return tuple(names), None
+    uses = job["uses"]
+    if not isinstance(uses, str):
+        return (), "uses value is not a string"
+    if uses_resolver is not None:
+        callees, reason = uses_resolver(uses)
+    else:
+        callees, reason = None, "callee job displays are not resolvable here"
+
+    composites: list[DerivedDisplay] = []
+    for caller in names:
+        prefix = f"{caller.display} / "
+        for callee in callees or ():
+            composites.append(
                 DerivedDisplay(
-                    display=f"{caller} / <unresolved callee>",
+                    display=prefix + callee,
                     mechanism="reusable-caller",
-                    note="remote reusable workflow; its job displays are not in this repository",
-                ),
-            ), None
-        callees, error = uses_resolver(uses)
-        if callees is None:
-            return (
-                DerivedDisplay(
-                    display=f"{caller} / <unresolved callee>",
-                    mechanism="reusable-caller",
-                    note=error or "callee not resolvable",
-                ),
-            ), None
-        return (
-            tuple(
-                DerivedDisplay(
-                    display=f"{caller} / {callee}",
-                    mechanism="reusable-caller",
+                    matrix_values=caller.matrix_values,
                     note="measured composite naming rule",
                 )
-                for callee in callees
-            ),
-            None,
-        )
-
-    if has_name:
-        assert name is not None
-        if matrix_error is None and combos is not None and combos:
-            displays: list[DerivedDisplay] = []
-            for combo in combos:
-                values = dict(combo)
-                display, error = _expand_name(name, values)
-                if display is None:
-                    return (), error
-                displays.append(
-                    DerivedDisplay(
-                        display=display,
-                        mechanism="matrix-name",
-                        matrix_values=combo,
-                    )
-                )
-            return tuple(displays), None
-        display, error = _expand_name(name, {})
-        if display is None:
-            return (), error
-        return (
-            DerivedDisplay(
-                display=display,
-                mechanism="name",
-                matrix_values=None,
-            ),
-        ), None
-
-    if combos is not None and combos:
-        displays = []
-        for combo in combos:
-            legs = ", ".join(value for _key, value in combo)
-            displays.append(
+            )
+        if reason is not None or callees is None:
+            composites.append(
                 DerivedDisplay(
-                    display=f"{job_id} ({legs})",
-                    mechanism="matrix-job-id",
-                    matrix_values=combo,
+                    display=prefix + "<unresolved callee>",
+                    mechanism="reusable-caller",
+                    matrix_values=caller.matrix_values,
+                    note=reason or "callee not resolvable",
+                    unresolved_prefix=prefix,
                 )
             )
-        return tuple(displays), None
-
-    return (DerivedDisplay(display=job_id, mechanism="job_id"),), None
+    return tuple(composites), None
 
 
 def derive_workflow(
     path: str,
     text: str,
     uses_resolver: Callable[[str], tuple[tuple[str, ...] | None, str | None]] | None = None,
+    *,
+    as_callee: bool = False,
 ) -> WorkflowDerivation:
     """Derive every check-run name a workflow can report."""
     try:
@@ -363,6 +340,13 @@ def derive_workflow(
         return WorkflowDerivation(path=path, error=f"YAML parse error: {exc}")
     if not isinstance(document, dict):
         return WorkflowDerivation(path=path, error="workflow is not a mapping")
+    # PyYAML loads an unquoted "on" key as True. A call-only definition
+    # contributes names through its callers, never as an independent producer.
+    triggers = document.get("on", document.get(True))
+    if isinstance(triggers, dict):
+        triggers = list(triggers)
+    if not as_callee and (triggers == "workflow_call" or triggers == ["workflow_call"]):
+        return WorkflowDerivation(path=path)
     jobs = document.get("jobs")
     if not isinstance(jobs, dict):
         return WorkflowDerivation(path=path, error="workflow has no jobs mapping")
@@ -394,6 +378,14 @@ def derive_workflow(
                 combos = None
         displays, unexpanded = _job_displays(job_id, job, combos, matrix_error, uses_resolver)
         raw_name = job.get("name")
+        # Unresolved values can only change the part after a literal prefix.
+        # A dynamic unnamed matrix still reports its own job id before the legs.
+        prefix = ""
+        if unexpanded is not None:
+            if isinstance(raw_name, str) and raw_name:
+                prefix = raw_name.partition("${{")[0]
+            elif matrix_error is not None:
+                prefix = f"{job_id} ("
         derived.append(
             JobDerivation(
                 workflow=path,
@@ -404,6 +396,7 @@ def derive_workflow(
                 combos=combos,
                 matrix_keys=matrix_keys,
                 unexpanded=unexpanded,
+                unexpanded_prefix=prefix,
             )
         )
     return WorkflowDerivation(path=path, jobs=tuple(derived))
@@ -419,15 +412,16 @@ def derive_repo_workflows(contents: Mapping[str, str]) -> tuple[WorkflowDerivati
         text = contents.get(callee_path)
         if text is None:
             return None, f"local reusable workflow {callee_path} was not read"
-        callee = derive_workflow(callee_path, text, uses_resolver=None)
+        callee = derive_workflow(callee_path, text, as_callee=True)
         if callee.error is not None:
             return None, callee.error
-        displays: list[str] = []
-        for job in callee.jobs:
-            displays.extend(display.display for display in job.displays)
+        displays = tuple(sorted(entry["display"] for entry in _all_displays([callee])))
+        unexpanded = _unexpanded_jobs([callee])
+        if unexpanded:
+            return displays, f"{callee_path}: {unexpanded[0]['reason']}"
         if not displays:
             return None, f"local reusable workflow {callee_path} exposes no job display"
-        return tuple(sorted(displays)), None
+        return displays, None
 
     return tuple(
         derive_workflow(path, contents[path], uses_resolver=resolver) for path in sorted(contents)
@@ -444,6 +438,8 @@ def _all_displays(workflows: Sequence[WorkflowDerivation]) -> list[dict[str, Any
     for workflow in workflows:
         for job in workflow.jobs:
             for display in job.displays:
+                if display.unresolved_prefix is not None:
+                    continue
                 produced.append(
                     {
                         "workflow": workflow.path,
@@ -474,9 +470,25 @@ def _unexpanded_jobs(workflows: Sequence[WorkflowDerivation]) -> list[dict[str, 
                         "workflow": workflow.path,
                         "job_id": job.job_id,
                         "reason": job.unexpanded,
+                        "context_prefix": job.unexpanded_prefix,
                     }
                 )
+            for display in job.displays:
+                if display.unresolved_prefix is not None:
+                    out.append(
+                        {
+                            "workflow": workflow.path,
+                            "job_id": job.job_id,
+                            "reason": display.note or "callee not resolvable",
+                            "context_prefix": display.unresolved_prefix,
+                        }
+                    )
     return out
+
+
+def _could_be_unexpanded(context: str, jobs: Sequence[Mapping[str, str]]) -> bool:
+    """An empty prefix leaves the whole name unknown, as for a YAML parse error."""
+    return any(context.startswith(job.get("context_prefix", "")) for job in jobs)
 
 
 def matrix_leg_check(
@@ -497,6 +509,8 @@ def matrix_leg_check(
     for workflow in workflows:
         for job in workflow.jobs:
             if job.has_name or job.job_id != base or job.combos is None:
+                continue
+            if any(display.mechanism == "reusable-caller" for display in job.displays):
                 continue
             keys = job.matrix_keys
             combos = [[value for _key, value in combo] for combo in job.combos]
@@ -557,6 +571,7 @@ def audit_repo(
 
     matches: list[dict[str, Any]] = []
     missing: list[str] = []
+    unmeasured: list[str] = []
     findings: list[dict[str, Any]] = []
     unexpanded = _unexpanded_jobs(workflows)
 
@@ -564,7 +579,8 @@ def audit_repo(
         producers = by_display.get(context, [])
         if not producers:
             missing.append(context)
-            if unexpanded:
+            if _could_be_unexpanded(context, unexpanded):
+                unmeasured.append(context)
                 findings.append(
                     {
                         "severity": "unavailable",
@@ -647,35 +663,22 @@ def audit_repo(
         if leg is None:
             continue
         leg_reports.append(leg)
-        producers = by_display.get(context, [])
-        matrix_producers = [
-            producer
-            for producer in producers
-            if producer["mechanism"] in {"matrix-job-id", "matrix-name"}
-        ]
-        # A literal job may legitimately produce a matrix-shaped name.  The leg
-        # rule applies only when the context is missing or a matrix job produces
-        # it; otherwise an unrelated job with the same base id would raise a
-        # false positive.
-        if producers and not matrix_producers:
+        # Each candidate is an alternative producer. A mismatch is definite
+        # only if every possible producer has been measured and none matched.
+        if context in by_display or context in unmeasured:
             continue
-        for candidate in leg["candidates"]:
-            if candidate["exact_combination"]:
-                continue
-            findings.append(
-                {
-                    "severity": "high",
-                    "repo": repo,
-                    "code": "matrix_leg_missing",
-                    "context": context,
-                    "detail": (
-                        f"job {candidate['job_id']!r} has matrix keys "
-                        f"{candidate['matrix_keys']} and combos "
-                        f"{candidate['matrix_combos']}, which cannot produce the legs "
-                        f"{candidate['legs']!r} named in required context {context!r}"
-                    ),
-                }
-            )
+        findings.append(
+            {
+                "severity": "high",
+                "repo": repo,
+                "code": "matrix_leg_missing",
+                "context": context,
+                "detail": (
+                    f"no measured matrix produces the legs in required context {context!r}. "
+                    "See matrix_legs for the combinations checked."
+                ),
+            }
+        )
 
     report = {
         "default_branch": default_branch,
@@ -684,7 +687,10 @@ def audit_repo(
         "required_contexts": required,
         "produced_contexts": sorted(by_display),
         "matches": matches,
+        # The v1 list includes all unmatched names. Only its measured subset
+        # counts as missing in the summary and human-readable report.
         "missing_contexts": missing,
+        "unmeasured_contexts": unmeasured,
         "matrix_legs": leg_reports,
         "unexpanded_jobs": unexpanded,
         "workflows_read": sorted(workflow.path for workflow in workflows),
@@ -766,8 +772,17 @@ def compare_capture(
     repo_reports: Mapping[str, Mapping[str, Any]],
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Compare a capture against live rulesets and the observed emitted strings."""
+    # A workflow read failure may still leave a measured ruleset. An unavailable
+    # ruleset, however, supplies no evidence of an empty list of requirements.
+    unknown_rulesets = {
+        repo
+        for repo, report in repo_reports.items()
+        if "unavailable" in report and not live.get(repo)
+    }
     differences: list[dict[str, Any]] = []
     for repo in sorted(set(capture.repo_contexts) | set(live)):
+        if repo in unknown_rulesets:
+            continue
         captured = set(capture.repo_contexts.get(repo, ()))
         current = set(live.get(repo, ()))
         if captured != current:
@@ -786,12 +801,16 @@ def compare_capture(
     for claim in capture.historical:
         repo = claim["repo"]
         report = repo_reports.get(repo, {})
-        produced = set(report.get("produced_contexts", ()))
-        current_required = (
-            claim["required"] if claim["required"] in report.get("required_contexts", ()) else None
+        required = claim["required"]
+        current_required = required if required in live.get(repo, ()) else None
+        current_emitted = required if required in report.get("produced_contexts", ()) else None
+        unmeasured = current_emitted is None and (
+            required in report.get("unmeasured_contexts", ())
+            or _could_be_unexpanded(required, report.get("unexpanded_jobs", ()))
         )
-        current_emitted = claim["required"] if claim["required"] in produced else None
-        resolved = current_required is not None and current_emitted == current_required
+        resolved: bool | None = current_required is not None and current_emitted == required
+        if "unavailable" in report or "produced_contexts" not in report or unmeasured:
+            resolved = None
         historical.append(
             {
                 "repo": repo,
@@ -803,7 +822,17 @@ def compare_capture(
                 "resolved": resolved,
             }
         )
-        if not resolved:
+        if resolved is None:
+            findings.append(
+                {
+                    "severity": "unavailable",
+                    "repo": repo,
+                    "code": "capture_historical_claim_unmeasured",
+                    "context": required,
+                    "detail": f"cannot verify the historical claim for {required!r}",
+                }
+            )
+        elif not resolved and current_required is not None:
             findings.append(
                 {
                     "severity": "high",
@@ -823,7 +852,7 @@ def compare_capture(
         "parsed_distinct": len(
             {context for contexts in capture.repo_contexts.values() for context in contexts}
         ),
-        "matches_live": not differences,
+        "matches_live": None if unknown_rulesets and not differences else not differences,
         "differences": differences,
         "historical": historical,
     }
@@ -1124,6 +1153,8 @@ def build_report(
         workflows_by_repo[repo] = workflows
         repo_report, repo_findings = audit_repo(repo, branch, rulesets, workflows, source_commit)
         repo_reports[repo] = repo_report
+        if repo_report["unmeasured_contexts"]:
+            unmeasured.append(repo)
         findings.extend(repo_findings)
 
     live = {repo: entry.get("required_contexts", ()) for repo, entry in repo_reports.items()}
@@ -1191,38 +1222,38 @@ def build_report(
             "producers": producers,
             "matrix_legs": legs,
         }
+        mechanisms = {producer["mechanism"] for producer in producers}
         if not producers:
             entry["matrix_produced"] = None
             entry["legs_present"] = None
             entry["note"] = "no producing job was found"
-        elif producers[0]["mechanism"] in {"matrix-job-id", "matrix-name"}:
+        elif "matrix-job-id" in mechanisms:
             entry["matrix_produced"] = True
             entry["legs_present"] = bool(
                 legs and any(candidate["exact_combination"] for candidate in legs["candidates"])
             )
+        elif "matrix-name" in mechanisms:
+            entry["matrix_produced"] = True
+            entry["legs_present"] = None
+            entry["note"] = "an explicit matrix job name need not list its matrix values"
         else:
             entry["matrix_produced"] = False
             entry["legs_present"] = None
-            entry["note"] = (
-                "produced by a literal job name; the adopter declares no matrix, so the "
-                "named leg is part of the name rather than a matrix value"
-            )
+            entry["note"] = "the matching job name is literal, with no matrix legs to verify"
         matrix_contract.append(entry)
 
     high = [finding for finding in findings if finding["severity"] == "high"]
     unavailable = [finding for finding in findings if finding["severity"] == "unavailable"]
-    measured = [entry for repo, entry in repo_reports.items() if repo not in unmeasured]
     matched = sum(
-        1
-        for entry in measured
-        for context in entry.get("required_contexts", ())
-        if any(match["context"] == context for match in entry.get("matches", ()))
+        len({match["context"] for match in entry.get("matches", ())})
+        for entry in repo_reports.values()
     )
     required_total = sum(len(entry.get("required_contexts", ())) for entry in repo_reports.values())
     unmeasured_total = sum(
-        len(repo_reports[repo].get("required_contexts", ()))
-        for repo in unmeasured
-        if repo_reports[repo].get("required_contexts")
+        len(entry["required_contexts"])
+        if "unavailable" in entry
+        else len(entry["unmeasured_contexts"])
+        for entry in repo_reports.values()
     )
 
     if high:
@@ -1265,6 +1296,7 @@ def build_report(
             "contexts_required": required_total,
             "contexts_matched": matched,
             "contexts_missing": required_total - matched - unmeasured_total,
+            "contexts_unmeasured": unmeasured_total,
             "high_severity": len(high),
             "unavailable": len(unavailable),
             "result": result,
@@ -1305,7 +1337,8 @@ def render_human(report: Mapping[str, Any]) -> str:
                 f"[{match['mechanism']}]"
             )
         for context in entry.get("missing_contexts", ()):
-            lines.append(f"  {repo}: MISSING {context}")
+            status = "UNAVAILABLE" if context in entry.get("unmeasured_contexts", ()) else "MISSING"
+            lines.append(f"  {repo}: {status} {context}")
     for entry in report.get("matrix_contract", ()):
         lines.append(
             f"  matrix {entry['context']}: matrix_produced={entry.get('matrix_produced')} "

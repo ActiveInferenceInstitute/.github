@@ -983,8 +983,10 @@ def _read_optional(context: EvalContext, name: str) -> str | RunResult:
 def _read_ci_text(context: EvalContext) -> tuple[str, RunResult | None]:
     chunks: list[str] = []
     unreadable: list[str] = []
-    for path in _expand(context, list(WORKFLOW_GLOBS)):
-        text = _read_text(path, strict=True)
+    # A readable peer can witness a floor, host or pin. Coverage needs every
+    # workflow, so keep metadata failures alongside any failed reads.
+    for path in context.index.expand(list(WORKFLOW_GLOBS)):
+        text = None if path in context.index.inaccessible else _read_text(path, strict=True)
         if text is None:
             unreadable.append(_relative(path, context.repo_path))
         elif text:
