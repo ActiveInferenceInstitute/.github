@@ -319,6 +319,21 @@ jobs:
     assert derived.jobs[0].unexpanded is not None
 
 
+@pytest.mark.parametrize(
+    "fragment",
+    [
+        {"fruit": ["apple", "pear", "fruit-${{ inputs.fruit }}"]},
+        {"exclude": [{"fruit": "${{ inputs.fruit }}"}]},
+        {"include": [{"color": "green"}, {"fruit": "${{ inputs.fruit }}", "color": "pink"}]},
+    ],
+)
+def test_unresolved_matrix_values_do_not_certify_literal_legs(fragment: dict[str, object]) -> None:
+    matrix = {"fruit": ["apple", "pear"], **fragment}
+    combos, keys, error = audit.enumerate_matrix(matrix)
+    assert not combos and not keys
+    assert "ambiguous" in (error or "")
+
+
 def test_float_matrix_value_is_unmeasurable() -> None:
     derived = _workflow(
         """
@@ -892,6 +907,52 @@ def test_report_fails_on_a_missing_context(tmp_path: Path, monkeypatch: pytest.M
     )
     assert report["summary"]["result"] == "fail"
     assert audit.report_exit_code(report) == 1
+
+
+@pytest.mark.parametrize(
+    "definition",
+    ["runs-on: ubuntu-latest", "uses: org/other/.github/workflows/check.yml@main"],
+)
+def test_dynamic_matrix_is_unavailable_in_the_full_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, definition: str
+) -> None:
+    root = tmp_path / "root"
+    (root / "Example").mkdir(parents=True)
+    scope = _fake_scope(tmp_path, [("Example", "Example")])
+    monkeypatch.setattr(audit, "gh_json", lambda _path, timeout=0: {"default_branch": "main"})
+    monkeypatch.setattr(
+        audit, "fetch_rulesets", lambda _slug, _branch: [_ruleset("test (pear, green)")]
+    )
+    workflow = """
+jobs:
+  test:
+    strategy:
+      matrix:
+        fruit: [apple, pear]
+        include:
+          - color: green
+          - fruit: "${{ inputs.fruit }}"
+            color: pink
+    DEFINITION
+""".replace("DEFINITION", definition)
+
+    def git_reader(
+        _path: Path, _branch: str, *, fetch: bool, timeout: int
+    ) -> tuple[dict[str, str], str, str | None]:
+        return {WORKFLOW: workflow}, "a" * 40, None
+
+    report = audit.build_report(
+        scope,
+        root,
+        capture_path=None,
+        expect_repos=1,
+        expect_distinct=1,
+        fetch=False,
+        git_reader=git_reader,
+    )
+    codes = {item["code"] for item in report["findings"]}
+    assert "context_unmeasured" in codes and "matrix_leg_missing" not in codes
+    assert audit.report_exit_code(report) == 3
 
 
 def test_report_is_unavailable_when_a_working_copy_is_missing(

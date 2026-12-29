@@ -32,6 +32,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 from collections import Counter
@@ -588,6 +589,8 @@ class RepoIndex:
     files: tuple[str, ...]
     _cache: dict[tuple[str, ...], list[Path]] = field(default_factory=dict, repr=False)
 
+    inaccessible: set[Path] = field(default_factory=set, repr=False)
+
     def expand(self, patterns: list[str]) -> list[Path]:
         key = tuple(patterns)
         cached = self._cache.get(key)
@@ -606,9 +609,17 @@ class RepoIndex:
                 if matcher.match(relative) is None:
                     continue
                 candidate = self.repo_path / relative
-                if candidate.is_symlink() or not candidate.is_file():
+                try:
+                    mode = candidate.lstat().st_mode
+                except FileNotFoundError:
                     continue
-                matches.add(candidate)
+                except OSError:
+                    # Keep an unreadable candidate distinct from an absent one.
+                    self.inaccessible.add(candidate)
+                    matches.add(candidate)
+                    continue
+                if stat.S_ISREG(mode):
+                    matches.add(candidate)
         ordered = sorted(matches, key=lambda candidate: candidate.as_posix())
         self._cache[key] = ordered
         return list(ordered)
@@ -622,8 +633,12 @@ def build_repo_index(repo_path: Path) -> RepoIndex:
             raise EvidenceUnavailable("tracked file discovery failed: git ls-files unavailable")
         files = tuple(sorted(entry for entry in listing.split("\0") if entry))
         return RepoIndex(repo_path=repo_path, files=files)
+
+    def discovery_error(exc: OSError) -> None:
+        raise EvidenceUnavailable("file discovery failed: directory unavailable") from exc
+
     collected: list[str] = []
-    for root, directories, filenames in os.walk(repo_path):
+    for root, directories, filenames in os.walk(repo_path, onerror=discovery_error):
         directories[:] = sorted(
             directory
             for directory in directories
@@ -640,7 +655,11 @@ def build_repo_index(repo_path: Path) -> RepoIndex:
 
 
 def _expand(context: EvalContext, patterns: list[str]) -> list[Path]:
-    return context.index.expand(patterns)
+    paths = context.index.expand(patterns)
+    for path in paths:
+        if path in context.index.inaccessible:
+            raise EvidenceUnavailable(f"{_relative(path, context.repo_path)}: stat failed")
+    return paths
 
 
 def _relative(path: Path, repo_path: Path) -> str:
@@ -916,14 +935,20 @@ def evaluate_file_contains(criterion: Criterion, context: EvalContext) -> RunRes
         return _node_pin(context)
 
     patterns = _patterns(spec)
-    files = _expand(context, patterns)
+    files = context.index.expand(patterns)
     if not files:
         return _empty_result(
             str(spec.get("on_empty", "fail")), "no files matched: " + ", ".join(patterns)
         )
     match_all = spec.get("match") == "all"
     results: list[tuple[Path, RunResult]] = [
-        (path, _file_contains_result(path, spec)) for path in files
+        (
+            path,
+            RunResult("unavailable", "stat failed")
+            if path in context.index.inaccessible
+            else _file_contains_result(path, spec),
+        )
+        for path in files
     ]
     if match_all:
         problem = _required_problem(results, context)
@@ -1063,7 +1088,7 @@ def evaluate_yaml_path(criterion: Criterion, context: EvalContext) -> RunResult:
     if raw_files is None:
         raw_files = spec.get("file")
     patterns = _as_string_list(raw_files, "files")
-    files = _expand(context, patterns)
+    files = context.index.expand(patterns)
     if not files:
         return _empty_result(
             str(spec.get("on_empty", "not-applicable")),
@@ -1072,6 +1097,9 @@ def evaluate_yaml_path(criterion: Criterion, context: EvalContext) -> RunResult:
     match_all = spec.get("match", "all") == "all"
     results: list[tuple[Path, RunResult]] = []
     for path in files:
+        if path in context.index.inaccessible:
+            results.append((path, RunResult("unavailable", "stat failed")))
+            continue
         text = _read_text(path, strict=True)
         if text is None:
             results.append((path, RunResult("unavailable", "file could not be read")))
@@ -1482,7 +1510,10 @@ def evaluate_repo(
                 "evidence": f"tier {resolved_tier} excludes {', '.join(criterion.within)}",
             }
             continue
-        result = evaluate_criterion(criterion, context)
+        try:
+            result = evaluate_criterion(criterion, context)
+        except EvidenceUnavailable as exc:
+            result = RunResult("unavailable", str(exc))
         status = result.status
         evidence = result.evidence
         if status == "fail" and criterion.id in waivers:

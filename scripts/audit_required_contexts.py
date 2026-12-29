@@ -143,7 +143,7 @@ def _stringify(value: Any) -> str | None:
     if isinstance(value, float):
         # 3.10 and 3.1 would render identically; never guess a leg value.
         return None
-    if isinstance(value, str):
+    if isinstance(value, str) and "${{" not in value:
         return value
     return None
 
@@ -270,6 +270,9 @@ def _job_displays(
     has_name = isinstance(raw_name, str) and bool(raw_name)
     name = raw_name if has_name else None
 
+    if matrix_error is not None:
+        return (), matrix_error
+
     if "uses" in job:
         caller = name or job_id
         uses = job["uses"]
@@ -303,9 +306,6 @@ def _job_displays(
             ),
             None,
         )
-
-    if matrix_error is not None:
-        return (), matrix_error
 
     if has_name:
         assert name is not None
@@ -389,6 +389,9 @@ def derive_workflow(
         matrix_error: str | None = None
         if matrix is not None:
             combos, matrix_keys, matrix_error = enumerate_matrix(matrix)
+            if matrix_error is not None:
+                # No measured legs are available to prove a combination is missing.
+                combos = None
         displays, unexpanded = _job_displays(job_id, job, combos, matrix_error, uses_resolver)
         raw_name = job.get("name")
         derived.append(

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
@@ -213,6 +214,94 @@ def test_file_exists_honors_empty_policy_without_relaxing_match_all(
     assert report["criteria"]["CORE-ONE"]["status"] == on_empty
     assert report["criteria"]["CORE-GLOB"]["status"] == on_empty
     assert report["criteria"]["CORE-ALL"]["status"] == "fail"
+
+
+@pytest.mark.parametrize("on_empty", ["pass", "not-applicable"])
+def test_file_exists_stat_failure_is_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, on_empty: str
+) -> None:
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion(
+                "JSON", "file-exists", paths=["docs/*.json"], parses="json", on_empty=on_empty
+            )
+        ],
+    )
+    repo = _make_repo(tmp_path, {"docs/data.json": "{}"})
+    _git(repo, "init", "-q")
+    _git(repo, "add", "docs/data.json")
+    module = _load_checker()
+    target = repo / "docs/data.json"
+    original = Path.stat
+
+    def inspect(path: Path, *args: Any, **kwargs: Any) -> os.stat_result:
+        if path == target:
+            raise PermissionError("metadata denied")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", inspect)
+    monkeypatch.setattr(Path, "lstat", lambda path: inspect(path, follow_symlinks=False))
+    report = module.build_single_report(
+        module.load_standard(standard),
+        "A/R",
+        repo,
+        tier=None,
+        github=False,
+        today=None,
+        github_client=None,
+    )
+    entry = report["repos"]["A/R"]["criteria"]["JSON"]
+    assert entry["status"] == "unavailable"
+    assert entry["evidence"] == "docs/data.json: stat failed"
+    assert module.gate_exit_code(report) == 3
+
+
+@pytest.mark.parametrize("kind", ["file-contains", "yaml-path"])
+@pytest.mark.parametrize("match", ["any", "all"])
+def test_stat_failure_keeps_independent_positive_witnesses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, match: str
+) -> None:
+    repo = _make_repo(tmp_path, {"a": "irrelevant", "b": "permissions: {}"})
+    _git(repo, "init", "-q")
+    _git(repo, "add", "a", "b")
+    rule = (
+        _criterion("TEXT", kind, paths=["a", "b"], regex="permissions", match=match)
+        if kind == "file-contains"
+        else _criterion("TEXT", kind, files=["a", "b"], require=["permissions"], match=match)
+    )
+    module = _load_checker()
+    standard = module.load_standard(_write_standard(tmp_path, [rule]))
+    lstat = Path.lstat
+
+    def inspect(path: Path) -> os.stat_result:
+        if path == repo / "a":
+            raise PermissionError("metadata denied")
+        return lstat(path)
+
+    monkeypatch.setattr(Path, "lstat", inspect)
+    report = module.evaluate_repo(standard, "A/R", repo)
+    assert report["criteria"]["TEXT"]["status"] == ("pass" if match == "any" else "unavailable")
+
+
+def test_plain_directory_discovery_failure_is_not_an_empty_match(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _make_repo(tmp_path, {"blocked/data.json": "{}"})
+    module = _load_checker()
+    standard = _write_standard(
+        tmp_path, [_criterion("JSON", "file-exists", paths=["blocked/*.json"], on_empty="pass")]
+    )
+    scandir = os.scandir
+
+    def scan(path: Any) -> Any:
+        if str(path) == str(repo / "blocked"):
+            raise PermissionError("directory denied")
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", scan)
+    report = module.evaluate_repo(module.load_standard(standard), "A/R", repo)
+    assert report["criteria"]["JSON"]["status"] == "unavailable"
 
 
 def test_file_exists_glob_and_non_empty(tmp_path: Path) -> None:
