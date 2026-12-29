@@ -231,6 +231,39 @@ jobs:
     assert displays == ["test (3.10)", "test (3.11, dev,llm)"]
 
 
+def test_matrix_include_updates_every_compatible_original_leg() -> None:
+    derived = _workflow(
+        """
+jobs:
+  example:
+    strategy:
+      matrix:
+        fruit: [apple, pear]
+        animal: [cat, dog]
+        include:
+          - color: green
+          - color: pink
+            animal: cat
+          - fruit: apple
+            shape: circle
+          - fruit: banana
+          - fruit: banana
+            animal: cat
+    runs-on: ubuntu-latest
+    steps: []
+"""
+    )
+    assert [display for display, _ in _displays(derived)] == [
+        "example (apple, cat, pink, circle)",
+        "example (apple, dog, green, circle)",
+        "example (pear, cat, pink)",
+        "example (pear, dog, green)",
+        "example (banana)",
+        "example (banana, cat)",
+    ]
+    assert derived.jobs[0].matrix_keys == ("fruit", "animal", "color", "shape")
+
+
 def test_matrix_include_only_uses_entry_values() -> None:
     derived = _workflow(
         """

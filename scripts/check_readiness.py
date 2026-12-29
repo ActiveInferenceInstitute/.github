@@ -789,9 +789,8 @@ def evaluate_file_exists(criterion: Criterion, context: EvalContext) -> RunResul
         declared = _license_from_manifest(spec, context)
         if declared is not None:
             return RunResult("pass", declared)
-        if not patterns:
-            return _empty_result(str(spec.get("on_empty", "fail")), "no paths declared")
-        return RunResult("fail", "none of: " + ", ".join(patterns))
+        detail = "none of: " + ", ".join(patterns) if patterns else "no paths declared"
+        return _empty_result(str(spec.get("on_empty", "fail")), detail)
 
     readable: list[Path] = []
     empty: list[str] = []

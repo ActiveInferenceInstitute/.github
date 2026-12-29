@@ -216,17 +216,16 @@ def enumerate_matrix(
         if included is None:
             return (), (), error
 
-        # An include entry augments a matching combination when it overwrites no
-        # base value; otherwise GitHub creates an additional combination.  Keys
-        # that exist only in the include entry are added, not compared.
-        def _can_augment(combo: Mapping[str, str], entry: Mapping[str, str]) -> bool:
-            return all(combo[key] == value for key, value in entry.items() if key in combo)
-
-        target = next((combo for combo in combos if _can_augment(combo, included)), None)
-        if target is not None:
-            target.update({key: value for key, value in included.items() if key not in target})
-            continue
-        extra_combos.append(included)
+        # Only original axes constrain a match. Later entries may replace
+        # values added by earlier includes, but never augment standalone legs.
+        constraints = {key: value for key, value in included.items() if key in base_keys}
+        augmented = False
+        for combo in combos:
+            if _matches(combo, constraints):
+                combo.update(included)
+                augmented = True
+        if not augmented:
+            extra_combos.append(included)
         for key in included:
             if key not in extra_keys:
                 extra_keys.append(key)

@@ -193,6 +193,28 @@ def test_file_exists_pass_and_fail(tmp_path: Path) -> None:
     assert criteria["CORE-LICENSE"]["status"] == "fail"
 
 
+@pytest.mark.parametrize("on_empty", ["fail", "pass", "unavailable", "not-applicable"])
+def test_file_exists_honors_empty_policy_without_relaxing_match_all(
+    tmp_path: Path, on_empty: str
+) -> None:
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion("CORE-ONE", "file-exists", path="missing.md", on_empty=on_empty),
+            _criterion("CORE-GLOB", "file-exists", paths=["missing/*.md"], on_empty=on_empty),
+            _criterion("CORE-ALL", "file-exists", paths=["a", "b"], match="all", on_empty=on_empty),
+        ],
+    )
+    repo = _make_repo(tmp_path, {"README.md": "hello\n"})
+    module = _load_checker()
+    report = module.evaluate_repo(
+        module.load_standard(standard), "ActiveInferenceInstitute/example", repo
+    )
+    assert report["criteria"]["CORE-ONE"]["status"] == on_empty
+    assert report["criteria"]["CORE-GLOB"]["status"] == on_empty
+    assert report["criteria"]["CORE-ALL"]["status"] == "fail"
+
+
 def test_file_exists_glob_and_non_empty(tmp_path: Path) -> None:
     standard = _write_standard(
         tmp_path,
