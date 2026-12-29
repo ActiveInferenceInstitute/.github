@@ -459,6 +459,28 @@ jobs:
     assert "name_equals_job_id" in codes
 
 
+def test_matrix_leg_audit_keeps_commas_in_included_values() -> None:
+    report, findings = _audit(
+        """
+jobs:
+  test:
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11"]
+        include:
+          - extras: "dev,llm"
+    runs-on: ubuntu-latest
+    steps: []
+""",
+        "test (3.11, dev,llm)",
+    )
+    assert not findings
+    candidate = report["matrix_legs"][0]["candidates"][0]
+    assert candidate["legs"] == ["3.11", "dev,llm"]
+    assert candidate["legs_present"] == [True, True]
+    assert candidate["exact_combination"]
+
+
 def test_matrix_leg_missing_is_high_severity() -> None:
     _report, findings = _audit(
         """

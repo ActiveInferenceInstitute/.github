@@ -489,7 +489,7 @@ def matrix_leg_check(
     if match is None:
         return None
     base = match.group("base")
-    legs = [leg.strip() for leg in match.group("legs").split(",")]
+    rendered = match.group("legs")
     candidates: list[dict[str, Any]] = []
     for workflow in workflows:
         for job in workflow.jobs:
@@ -497,7 +497,11 @@ def matrix_leg_check(
                 continue
             keys = job.matrix_keys
             combos = [[value for _key, value in combo] for combo in job.combos]
-            exact = any(combo == legs for combo in combos)
+            # Matrix values can contain commas. Recover an exact rendering
+            # before guessing the components of a missing context for diagnostics.
+            matched = next((combo for combo in combos if ", ".join(combo) == rendered), None)
+            legs = matched if matched is not None else [leg.strip() for leg in rendered.split(",")]
+            exact = matched is not None
             present: list[bool] = []
             for index, leg in enumerate(legs):
                 if index < len(keys):
