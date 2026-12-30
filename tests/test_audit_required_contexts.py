@@ -231,6 +231,39 @@ jobs:
     assert displays == ["test (3.10)", "test (3.11, dev,llm)"]
 
 
+def test_matrix_include_updates_every_compatible_original_leg() -> None:
+    derived = _workflow(
+        """
+jobs:
+  example:
+    strategy:
+      matrix:
+        fruit: [apple, pear]
+        animal: [cat, dog]
+        include:
+          - color: green
+          - color: pink
+            animal: cat
+          - fruit: apple
+            shape: circle
+          - fruit: banana
+          - fruit: banana
+            animal: cat
+    runs-on: ubuntu-latest
+    steps: []
+"""
+    )
+    assert [display for display, _ in _displays(derived)] == [
+        "example (apple, cat, pink, circle)",
+        "example (apple, dog, green, circle)",
+        "example (pear, cat, pink)",
+        "example (pear, dog, green)",
+        "example (banana)",
+        "example (banana, cat)",
+    ]
+    assert derived.jobs[0].matrix_keys == ("fruit", "animal", "color", "shape")
+
+
 def test_matrix_include_only_uses_entry_values() -> None:
     derived = _workflow(
         """
@@ -286,6 +319,21 @@ jobs:
     assert derived.jobs[0].unexpanded is not None
 
 
+@pytest.mark.parametrize(
+    "fragment",
+    [
+        {"fruit": ["apple", "pear", "fruit-${{ inputs.fruit }}"]},
+        {"exclude": [{"fruit": "${{ inputs.fruit }}"}]},
+        {"include": [{"color": "green"}, {"fruit": "${{ inputs.fruit }}", "color": "pink"}]},
+    ],
+)
+def test_unresolved_matrix_values_do_not_certify_literal_legs(fragment: dict[str, object]) -> None:
+    matrix = {"fruit": ["apple", "pear"], **fragment}
+    combos, keys, error = audit.enumerate_matrix(matrix)
+    assert not combos and not keys
+    assert "ambiguous" in (error or "")
+
+
 def test_float_matrix_value_is_unmeasurable() -> None:
     derived = _workflow(
         """
@@ -328,6 +376,349 @@ jobs:
     assert _displays(caller) == [
         ("paired-interchange / gnn conformance (pinned)", "reusable-caller")
     ]
+
+
+@pytest.mark.parametrize(
+    "trigger",
+    [
+        "on: workflow_call",
+        "'on': [workflow_call]",
+        "on: {workflow_call: {inputs: {}}}",
+    ],
+)
+def test_matrix_caller_expands_includes_without_bare_callee_producers(trigger: str) -> None:
+    callee = ".github/workflows/check.yml"
+    contents = {
+        callee: trigger + "\njobs: {lint: {}, tests: {name: Run tests}}",
+        WORKFLOW: """
+on: push
+jobs:
+  verify:
+    name: ${{ matrix.fruit }} ${{ matrix.color }}
+    strategy:
+      matrix:
+        fruit: [apple, pear]
+        include:
+          - color: green
+          - fruit: pear
+            color: pink
+    uses: ./.github/workflows/check.yml
+""",
+    }
+    workflows = audit.derive_repo_workflows(contents)
+    report, findings = audit.audit_repo(
+        "Example", "main", [_ruleset("pear pink / lint", "lint")], workflows, "a" * 40
+    )
+    assert report["workflows_read"] == sorted(contents)
+    assert report["produced_contexts"] == [
+        "apple green / Run tests",
+        "apple green / lint",
+        "pear pink / Run tests",
+        "pear pink / lint",
+    ]
+    assert report["matches"][0]["matrix_values"] == {"fruit": "pear", "color": "pink"}
+    assert report["missing_contexts"] == ["lint"]
+    assert [item["code"] for item in findings] == ["context_missing"]
+
+
+@pytest.mark.parametrize("as_caller", [False, True])
+@pytest.mark.parametrize("fruit", ["[apple, pear, plum]", "[pear, plum, apple]"])
+def test_partial_matrix_names_keep_known_legs_and_scope_unknown_ones(
+    as_caller: bool, fruit: str
+) -> None:
+    workflow = """
+jobs:
+  verify:
+    name: ${{ matrix.fruit }} ${{ matrix.color }}
+    strategy:
+      matrix:
+        fruit: FRUIT
+        include: [{fruit: apple, color: green}]
+""".replace("FRUIT", fruit)
+    contents = {WORKFLOW: workflow}
+    if as_caller:
+        contents[WORKFLOW] += "    uses: ./.github/workflows/check.yml\n"
+        contents[".github/workflows/check.yml"] = "on: workflow_call\njobs: {lint: {}}"
+    suffix = " / lint" if as_caller else ""
+    required = [name + suffix for name in ("apple green", "apple pink", "pear pink", "plum red")]
+    impossible = []
+    if as_caller:
+        # The space ending "pear " cannot double as the start of " / lint".
+        impossible = ["pear pink", "pear pink / docs", "pear pink/lint", "pear / lint"]
+    report, findings = audit.audit_repo(
+        "Example",
+        "main",
+        [_ruleset(*required, *impossible)],
+        audit.derive_repo_workflows(contents),
+        "a" * 40,
+    )
+    assert report["produced_contexts"] == ["apple green" + suffix]
+    assert report["matches"][0]["matrix_values"] == {"fruit": "apple", "color": "green"}
+    assert report["unmeasured_contexts"] == ["pear pink" + suffix, "plum red" + suffix]
+    assert {f["context"]: f["code"] for f in findings} == {
+        "apple pink" + suffix: "context_missing",
+        "pear pink" + suffix: "context_unmeasured",
+        "plum red" + suffix: "context_unmeasured",
+        **dict.fromkeys(impossible, "context_missing"),
+    }
+
+
+def test_quoted_closing_braces_do_not_become_a_literal_context_suffix() -> None:
+    report, findings = _audit(
+        """
+jobs:
+  verify:
+    name: build ${{ format('{{It''s {0}!}}', matrix.fruit) }} done
+    strategy:
+      matrix:
+        fruit: [apple]
+""",
+        "build {It's apple!} done",
+        "build {It's apple!} lint",
+    )
+    assert report["unmeasured_contexts"] == ["build {It's apple!} done"]
+    assert {finding["context"]: finding["code"] for finding in findings} == {
+        "build {It's apple!} done": "context_unmeasured",
+        "build {It's apple!} lint": "context_missing",
+    }
+
+
+def test_partial_caller_and_callee_preserve_every_literal_and_exact_witness() -> None:
+    contents = {
+        WORKFLOW: """
+jobs:
+  verify:
+    name: ${{ matrix.fruit }} ${{ matrix.color }} (${{ matrix.os }})
+    strategy:
+      matrix: {fruit: [apple, pear], os: [mac], include: [{fruit: apple, color: green}]}
+    uses: ./.github/workflows/check.yml
+  independent:
+    name: pear pink (mac) / test smoke [slow] done
+""",
+        ".github/workflows/check.yml": """
+on: workflow_call
+jobs:
+  lint: {}
+  test:
+    name: test ${{ matrix.kind }} [${{ matrix.mode }}] done
+    strategy:
+      matrix: {kind: [unit, smoke], include: [{kind: unit, mode: fast}]}
+""",
+    }
+    exact = [
+        "apple green (mac) / lint",
+        "apple green (mac) / test unit [fast] done",
+        "pear pink (mac) / test smoke [slow] done",
+    ]
+    possible = [
+        "apple green (mac) / test smoke [slow] done",
+        "pear pink (mac) / lint",
+        "pear pink (mac) / test smoke [quick] done",
+        "pear pink (mac) / test unit [fast] done",
+    ]
+    impossible = [
+        "apple green (mac) / test smoke [slow] later",
+        "pear pink (linux) / test smoke [slow] done",
+        "pear pink (mac) / test unit [slow] done",
+        "pear pink (mac) / test smoke [slow] done extra",
+        "pear pink (mac) test smoke [slow] done",
+        "pear pink (mac) / docs [slow] done",
+    ]
+    report, findings = audit.audit_repo(
+        "Example",
+        "main",
+        [_ruleset(*exact, *possible, *impossible)],
+        audit.derive_repo_workflows(contents),
+        "a" * 40,
+    )
+    assert report["produced_contexts"] == exact
+    assert [row["context"] for row in report["matches"]] == exact
+    assert report["matches"][-1]["job_id"] == "independent"
+    assert report["unmeasured_contexts"] == possible
+    assert {f["context"]: f["code"] for f in findings} == {
+        **dict.fromkeys(possible, "context_unmeasured"),
+        **dict.fromkeys(impossible, "context_missing"),
+    }
+
+
+def test_all_unresolved_caller_legs_retain_distinct_suffixes_in_capture() -> None:
+    contents = {
+        WORKFLOW: """
+jobs:
+  verify:
+    name: check ${{ matrix.color }} [${{ matrix.fruit }}]
+    strategy:
+      matrix: {fruit: [apple, pear]}
+    uses: ./.github/workflows/check.yml
+""",
+        ".github/workflows/check.yml": "on: workflow_call\njobs: {lint: {}}",
+    }
+    report, findings = audit.audit_repo(
+        "Example", "main", [], audit.derive_repo_workflows(contents), "a" * 40
+    )
+    assert not findings
+    assert report["produced_contexts"] == []
+    assert {row["context_suffix"] for row in report["unexpanded_jobs"]} == {
+        " [apple] / lint",
+        " [pear] / lint",
+    }
+    # These historical claims are absent from current rules. Their uncertainty
+    # must be derived from the serialized job constraints alone.
+    claims = (
+        "check red [apple] / lint",
+        "check green [pear] / lint",
+        "check green [pear] / docs",
+        "check green [plum] / lint",
+    )
+    capture = audit.CaptureBaseline(
+        None,
+        None,
+        {"Example": ()},
+        tuple({"repo": "Example", "required": name, "claimed_emitted": "old"} for name in claims),
+    )
+    comparison, _ = audit.compare_capture(
+        capture, {"Example": ()}, {"Example": json.loads(json.dumps(report))}
+    )
+    assert [item["resolved"] for item in comparison["historical"]] == [None, None, False, False]
+
+
+def test_dynamic_caller_keeps_fixed_names_and_literals_between_unknowns() -> None:
+    contents = {
+        WORKFLOW: """
+jobs:
+  verify:
+    name: fixed
+    strategy:
+      matrix: ${{ fromJSON(inputs.matrix) }}
+    uses: ./.github/workflows/check.yml
+  release:
+    name: deploy ${{ inputs.region }} on ${{ matrix.os }} ${{ inputs.arch }} stable
+    strategy:
+      matrix: {os: [mac]}
+    uses: ./.github/workflows/check.yml
+""",
+        ".github/workflows/check.yml": "on: workflow_call\njobs: {lint: {}}",
+    }
+    possible = ["deploy west on mac x64 stable / lint", "fixed / lint"]
+    impossible = ["deploy west on linux x64 stable / lint", "fixed extra / lint", "fixed / docs"]
+    report, findings = audit.audit_repo(
+        "Example",
+        "main",
+        [_ruleset(*possible, *impossible)],
+        audit.derive_repo_workflows(contents),
+        "a" * 40,
+    )
+    assert report["produced_contexts"] == []
+    assert report["unmeasured_contexts"] == possible
+    assert {f["context"]: f["code"] for f in findings} == {
+        **dict.fromkeys(possible, "context_unmeasured"),
+        **dict.fromkeys(impossible, "context_missing"),
+    }
+
+
+def test_unnamed_matrix_caller_and_independently_triggered_callee() -> None:
+    contents = {
+        ".github/workflows/check.yml": "on: [workflow_call, push]\njobs: {lint: {}}",
+        WORKFLOW: """
+jobs:
+  verify:
+    strategy:
+      matrix: {fruit: [apple, pear], include: [{color: green}]}
+    uses: ./.github/workflows/check.yml
+""",
+    }
+    workflows = audit.derive_repo_workflows(contents)
+    report, findings = audit.audit_repo(
+        "Example", "main", [_ruleset("verify (pear, green) / lint", "lint")], workflows, "a" * 40
+    )
+    assert not findings
+    assert report["produced_contexts"] == [
+        "lint",
+        "verify (apple, green) / lint",
+        "verify (pear, green) / lint",
+    ]
+
+
+def test_partial_reusable_callee_keeps_known_names_and_unmeasured_alternatives() -> None:
+    contents = {
+        ".github/workflows/check.yml": """
+on: workflow_call
+jobs:
+  lint: {}
+  test:
+    strategy:
+      matrix: ${{ fromJSON(inputs.matrix) }}
+  build:
+    name: build ${{ matrix.fruit }} ${{ matrix.color }}
+    strategy:
+      matrix: {fruit: [apple, pear], include: [{fruit: apple, color: green}]}
+""",
+        WORKFLOW: "jobs: {verify: {uses: ./.github/workflows/check.yml}}",
+    }
+    workflows = audit.derive_repo_workflows(contents)
+    report, findings = audit.audit_repo(
+        "Example",
+        "main",
+        [
+            _ruleset(
+                "verify / lint",
+                "verify / lint (pear)",
+                "verify / test (pear)",
+                "verify / build apple green",
+                "verify / build apple pink",
+                "verify / build pear pink",
+                "lint",
+            )
+        ],
+        workflows,
+        "a" * 40,
+    )
+    assert report["produced_contexts"] == ["verify / build apple green", "verify / lint"]
+    assert {item["context_prefix"] for item in report["unexpanded_jobs"]} == {
+        "verify / build pear ",
+        "verify / test (",
+    }
+    assert {f["context"]: f["code"] for f in findings} == {
+        "verify / build apple pink": "context_missing",
+        "verify / build pear pink": "context_unmeasured",
+        "verify / lint (pear)": "context_missing",
+        "verify / test (pear)": "context_unmeasured",
+        "lint": "context_missing",
+    }
+
+
+def test_unresolved_local_child_is_scoped_to_each_caller_leg() -> None:
+    contents = {
+        WORKFLOW: """
+jobs:
+  verify:
+    strategy:
+      matrix: {fruit: [apple, pear]}
+    uses: ./.github/workflows/check.yml
+""",
+        ".github/workflows/check.yml": """
+on: workflow_call
+jobs:
+  test:
+    strategy:
+      matrix: ${{ fromJSON(inputs.matrix) }}
+""",
+    }
+    required = _ruleset("verify (apple)", "verify (apple) / test (x)", "verify (pear) / lint")
+    report, findings = audit.audit_repo(
+        "Example", "main", [required], audit.derive_repo_workflows(contents), "a" * 40
+    )
+    assert report["produced_contexts"] == []
+    assert report["matrix_legs"] == []
+    assert {item["context_prefix"] for item in report["unexpanded_jobs"]} == {
+        "verify (apple) / test (",
+        "verify (pear) / test (",
+    }
+    assert {f["context"]: f["code"] for f in findings} == {
+        "verify (apple)": "context_missing",
+        "verify (apple) / test (x)": "context_unmeasured",
+        "verify (pear) / lint": "context_missing",
+    }
 
 
 def test_remote_reusable_caller_cannot_reproduce_a_bare_context() -> None:
@@ -426,6 +817,28 @@ jobs:
     assert "name_equals_job_id" in codes
 
 
+def test_matrix_leg_audit_keeps_commas_in_included_values() -> None:
+    report, findings = _audit(
+        """
+jobs:
+  test:
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11"]
+        include:
+          - extras: "dev,llm"
+    runs-on: ubuntu-latest
+    steps: []
+""",
+        "test (3.11, dev,llm)",
+    )
+    assert not findings
+    candidate = report["matrix_legs"][0]["candidates"][0]
+    assert candidate["legs"] == ["3.11", "dev,llm"]
+    assert candidate["legs_present"] == [True, True]
+    assert candidate["exact_combination"]
+
+
 def test_matrix_leg_missing_is_high_severity() -> None:
     _report, findings = _audit(
         """
@@ -442,6 +855,55 @@ jobs:
     codes = {finding["code"] for finding in findings}
     assert "matrix_leg_missing" in codes
     assert "context_missing" in codes
+
+
+@pytest.mark.parametrize(
+    ("alternative", "expected"),
+    [
+        ("strategy: {matrix: {fruit: [pear]}}", []),
+        ("name: test (${{ matrix.fruit }})\n    strategy: {matrix: {fruit: [pear]}}", []),
+        ("name: test (pear)", []),
+        ("strategy: {matrix: '${{ fromJSON(inputs.matrix) }}'}", ["context_unmeasured"]),
+        ("strategy: {matrix: {fruit: [plum]}}", ["context_missing", "matrix_leg_missing"]),
+    ],
+)
+def test_matrix_findings_consider_all_alternative_producers(
+    alternative: str, expected: list[str]
+) -> None:
+    contents = {
+        WORKFLOW: "jobs: {test: {strategy: {matrix: {fruit: [apple]}}}}",
+        ".github/workflows/other.yml": f"jobs:\n  test:\n    {alternative}\n",
+    }
+    workflows = audit.derive_repo_workflows(contents)
+    assert all(workflow.error is None for workflow in workflows)
+    report, findings = audit.audit_repo(
+        "Example", "main", [_ruleset("test (pear)")], workflows, "a" * 40
+    )
+    assert [item["code"] for item in findings] == expected
+    assert bool(report["matches"]) == (not expected)
+    assert report["matrix_legs"][0]["candidates"][0]["exact_combination"] is False
+
+
+def test_unresolved_matrix_does_not_hide_a_different_jobs_missing_leg() -> None:
+    report, findings = _audit(
+        """
+jobs:
+  test:
+    strategy:
+      matrix: ${{ fromJSON(inputs.matrix) }}
+  lint:
+    strategy:
+      matrix: {fruit: [apple]}
+""",
+        "test (pear)",
+        "lint (pear)",
+    )
+    assert report["unmeasured_contexts"] == ["test (pear)"]
+    assert {(item["context"], item["code"]) for item in findings} == {
+        ("test (pear)", "context_unmeasured"),
+        ("lint (pear)", "context_missing"),
+        ("lint (pear)", "matrix_leg_missing"),
+    }
 
 
 def test_literal_name_context_has_no_matrix_leg_finding() -> None:
@@ -557,6 +1019,75 @@ def test_capture_historical_claim_that_is_still_true_is_high_severity() -> None:
         finding["code"] == "capture_historical_claim_still_true" and finding["severity"] == "high"
         for finding in findings
     )
+
+
+@pytest.mark.parametrize("exact", [False, True])
+def test_historical_claim_respects_unexpanded_alternatives(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, exact: bool
+) -> None:
+    scope = _fake_scope(tmp_path, [("Example", "Example")])
+    (tmp_path / "Example").mkdir()
+    capture = tmp_path / "capture.md"
+    capture.write_text(
+        CAPTURE.replace("Active_Fedference", "Example")
+        .replace("fundamentals", "Example")
+        .replace("Repos with a required context: **2**", "Repos with a required context: **1**")
+        .replace("gnn conformance (pinned)", "test (pear)"),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(audit, "gh_json", lambda _path, timeout=0: {"default_branch": "main"})
+    monkeypatch.setattr(
+        audit,
+        "fetch_rulesets",
+        lambda _slug, _branch: [_ruleset("Fast source checks", "test (pear)")],
+    )
+    contents = {
+        WORKFLOW: """
+jobs:
+  lint: {name: Fast source checks}
+  test:
+    strategy:
+      matrix: ${{ fromJSON(inputs.matrix) }}
+""",
+        ".github/workflows/other.yml": "jobs: {test: {strategy: {matrix: {fruit: [apple]}}}}",
+    }
+    if exact:
+        contents[".github/workflows/exact.yml"] = (
+            "jobs: {test: {strategy: {matrix: {fruit: [pear]}}}}"
+        )
+    report = audit.build_report(
+        scope,
+        tmp_path,
+        capture_path=capture,
+        expect_repos=1,
+        expect_distinct=2,
+        fetch=False,
+        git_reader=lambda *_args, **_kwargs: (contents, "a" * 40, None),
+    )
+    assert audit.report_exit_code(report) == (0 if exact else 3)
+    assert report["summary"]["contexts_matched"] == (2 if exact else 1)
+    assert report["summary"]["contexts_missing"] == 0
+    assert report["summary"]["contexts_unmeasured"] == (0 if exact else 1)
+    assert report["contract"]["unmeasured_repos"] == ([] if exact else ["Example"])
+    assert "MISSING test (pear)" not in audit.render_human(report)
+    history = report["capture"]["historical"][0]
+    assert history["resolved"] is (True if exact else None)
+    assert history["capture_was_stale"] is (True if exact else None)
+    assert report["capture"]["matches_live"] is True
+    assert all(item["severity"] == "unavailable" for item in report["findings"])
+
+
+@pytest.mark.parametrize("rules_known", [False, True])
+def test_unavailable_historical_evidence_is_not_a_capture_mismatch(rules_known: bool) -> None:
+    capture = audit.parse_capture(CAPTURE)
+    required = ["gnn conformance (pinned)"] if rules_known else []
+    live = {"Active_Fedference": ["Fast source checks"], "fundamentals": required}
+    reports = {"fundamentals": {"required_contexts": required, "unavailable": "read failed"}}
+    comparison, findings = audit.compare_capture(capture, live, reports)
+    assert comparison["historical"][0]["resolved"] is None
+    assert comparison["matches_live"] is (True if rules_known else None)
+    assert comparison["differences"] == []
+    assert findings and all(item["severity"] == "unavailable" for item in findings)
 
 
 def test_capture_table_disagreement_is_high_severity() -> None:
@@ -837,6 +1368,113 @@ def test_report_fails_on_a_missing_context(tmp_path: Path, monkeypatch: pytest.M
     )
     assert report["summary"]["result"] == "fail"
     assert audit.report_exit_code(report) == 1
+
+
+@pytest.mark.parametrize(
+    ("definition", "context", "expected"),
+    [
+        ("runs-on: ubuntu-latest", "test (pear, green)", "context_unmeasured"),
+        (
+            "uses: org/other/.github/workflows/check.yml@main",
+            "test (pear, green) / lint",
+            "context_unmeasured",
+        ),
+        (
+            "uses: org/other/.github/workflows/check.yml@main",
+            "test (pear, green)",
+            "context_missing",
+        ),
+        (
+            "uses: org/other/.github/workflows/check.yml@main",
+            "test (pear / lint",
+            "context_missing",
+        ),
+    ],
+)
+def test_dynamic_matrix_only_masks_possible_names_in_the_full_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, definition: str, context: str, expected: str
+) -> None:
+    root = tmp_path / "root"
+    (root / "Example").mkdir(parents=True)
+    scope = _fake_scope(tmp_path, [("Example", "Example")])
+    monkeypatch.setattr(audit, "gh_json", lambda _path, timeout=0: {"default_branch": "main"})
+    monkeypatch.setattr(audit, "fetch_rulesets", lambda _slug, _branch: [_ruleset(context)])
+    workflow = """
+jobs:
+  test:
+    strategy:
+      matrix:
+        fruit: [apple, pear]
+        include:
+          - color: green
+          - fruit: "${{ inputs.fruit }}"
+            color: pink
+    DEFINITION
+""".replace("DEFINITION", definition)
+
+    def git_reader(
+        _path: Path, _branch: str, *, fetch: bool, timeout: int
+    ) -> tuple[dict[str, str], str, str | None]:
+        return {WORKFLOW: workflow}, "a" * 40, None
+
+    report = audit.build_report(
+        scope,
+        root,
+        capture_path=None,
+        expect_repos=1,
+        expect_distinct=1,
+        fetch=False,
+        git_reader=git_reader,
+    )
+    assert [item["code"] for item in report["findings"]] == [expected]
+    assert audit.report_exit_code(report) == (3 if expected == "context_unmeasured" else 1)
+
+
+def test_alternative_matrix_producers_and_partial_measurements_are_counted_per_context(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scope = _fake_scope(tmp_path, [("Example", "Example")])
+    (tmp_path / "Example").mkdir()
+    monkeypatch.setattr(audit, "gh_json", lambda _path, timeout=0: {"default_branch": "main"})
+    monkeypatch.setattr(
+        audit,
+        "fetch_rulesets",
+        lambda _slug, _branch: [_ruleset("validate (3.11)", "gate / lint", "lint")],
+    )
+    contents = {
+        WORKFLOW: """
+jobs:
+  literal: {name: validate (3.11)}
+  gate: {uses: org/other/.github/workflows/check.yml@main}
+""",
+        ".github/workflows/python.yml": """
+jobs:
+  validate:
+    strategy:
+      matrix: {python: ['3.11']}
+""",
+    }
+    report = audit.build_report(
+        scope,
+        tmp_path,
+        capture_path=None,
+        expect_repos=1,
+        expect_distinct=3,
+        fetch=False,
+        git_reader=lambda *_args, **_kwargs: (contents, "a" * 40, None),
+    )
+    assert audit.report_exit_code(report) == 1
+    assert report["summary"]["contexts_matched"] == 1
+    assert report["summary"]["contexts_missing"] == 1
+    assert report["summary"]["contexts_unmeasured"] == 1
+    assert report["repos"]["Example"]["produced_contexts"] == ["validate (3.11)"]
+    assert {f["context"]: f["code"] for f in report["findings"]} == {
+        "gate / lint": "context_unmeasured",
+        "lint": "context_missing",
+    }
+    entry = next(c for c in report["matrix_contract"] if c["context"] == "validate (3.11)")
+    assert entry["matrix_produced"] is True
+    assert entry["legs_present"] is True
 
 
 def test_report_is_unavailable_when_a_working_copy_is_missing(

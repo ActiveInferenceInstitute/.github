@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
@@ -191,6 +192,165 @@ def test_file_exists_pass_and_fail(tmp_path: Path) -> None:
     criteria = report["repos"]["ActiveInferenceInstitute/example"]["criteria"]
     assert criteria["CORE-README"]["status"] == "pass"
     assert criteria["CORE-LICENSE"]["status"] == "fail"
+
+
+@pytest.mark.parametrize("on_empty", ["fail", "pass", "unavailable", "not-applicable"])
+def test_file_exists_honors_empty_policy_without_relaxing_match_all(
+    tmp_path: Path, on_empty: str
+) -> None:
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion("CORE-ONE", "file-exists", path="missing.md", on_empty=on_empty),
+            _criterion("CORE-GLOB", "file-exists", paths=["missing/*.md"], on_empty=on_empty),
+            _criterion("CORE-ALL", "file-exists", paths=["a", "b"], match="all", on_empty=on_empty),
+        ],
+    )
+    repo = _make_repo(tmp_path, {"README.md": "hello\n"})
+    module = _load_checker()
+    report = module.evaluate_repo(
+        module.load_standard(standard), "ActiveInferenceInstitute/example", repo
+    )
+    assert report["criteria"]["CORE-ONE"]["status"] == on_empty
+    assert report["criteria"]["CORE-GLOB"]["status"] == on_empty
+    assert report["criteria"]["CORE-ALL"]["status"] == "fail"
+
+
+@pytest.mark.parametrize("on_empty", ["pass", "not-applicable"])
+def test_file_exists_stat_failure_is_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, on_empty: str
+) -> None:
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion(
+                "JSON", "file-exists", paths=["docs/*.json"], parses="json", on_empty=on_empty
+            )
+        ],
+    )
+    repo = _make_repo(tmp_path, {"docs/data.json": "{}"})
+    _git(repo, "init", "-q")
+    _git(repo, "add", "docs/data.json")
+    module = _load_checker()
+    target = repo / "docs/data.json"
+    original = Path.stat
+
+    def inspect(path: Path, *args: Any, **kwargs: Any) -> os.stat_result:
+        if path == target:
+            raise PermissionError("metadata denied")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", inspect)
+    monkeypatch.setattr(Path, "lstat", lambda path: inspect(path, follow_symlinks=False))
+    report = module.build_single_report(
+        module.load_standard(standard),
+        "A/R",
+        repo,
+        tier=None,
+        github=False,
+        today=None,
+        github_client=None,
+    )
+    entry = report["repos"]["A/R"]["criteria"]["JSON"]
+    assert entry["status"] == "unavailable"
+    assert entry["evidence"] == "docs/data.json: stat failed"
+    assert module.gate_exit_code(report) == 3
+
+
+@pytest.mark.parametrize(("blocked", "witness"), [("COPYING", "LICENSE"), ("LICENSE", "COPYING")])
+@pytest.mark.parametrize("lookup", ["lstat", "stat"])
+def test_file_exists_any_keeps_a_verified_alternative(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, blocked: str, witness: str, lookup: str
+) -> None:
+    repo = _make_repo(tmp_path, {blocked: "{}", witness: "{}", "empty": ""})
+    _git(repo, "init", "-q")
+    _git(repo, "add", blocked, witness, "empty")
+    module = _load_checker()
+    paths = ["LICENSE", "COPYING"]
+    spec = {"paths": paths, "non_empty": lookup == "stat"}
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion("CORE-LICENSE", "file-exists", **spec),
+            _criterion("ALL", "file-exists", match="all", **spec),
+            _criterion("PARSE", "file-exists", parses="json", **spec),
+            _criterion(
+                "NONE", "file-exists", paths=[blocked, "empty"], non_empty=True, on_empty="pass"
+            ),
+        ],
+    )
+    original = getattr(Path, lookup)
+
+    def inspect(path: Path, *args: Any, **kwargs: Any) -> os.stat_result:
+        if path == repo / blocked and kwargs.get("follow_symlinks", True):
+            raise PermissionError("metadata denied")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, lookup, inspect)
+    criteria = module.evaluate_repo(module.load_standard(standard), "A/R", repo)["criteria"]
+    assert criteria["CORE-LICENSE"]["status"] == "pass"
+    assert criteria["CORE-LICENSE"]["evidence"] == witness
+    for key in ("ALL", "PARSE", "NONE"):
+        assert criteria[key]["status"] == "unavailable"
+        assert criteria[key]["evidence"] == f"{blocked}: stat failed"
+
+
+@pytest.mark.parametrize(("kind", "invalid"), [("json", ""), ("yaml", "[")])
+def test_file_exists_any_still_parses_every_match(tmp_path: Path, kind: str, invalid: str) -> None:
+    repo = _make_repo(tmp_path, {"a": "{}", "b": invalid})
+    rule = _criterion("PARSE", "file-exists", paths=["a", "b"], non_empty=True, parses=kind)
+    module = _load_checker()
+    standard = module.load_standard(_write_standard(tmp_path, [rule]))
+    entry = module.evaluate_repo(standard, "A/R", repo)["criteria"]["PARSE"]
+    assert entry["status"] == "fail"
+    assert entry["evidence"] == f"b: invalid {kind.upper()}"
+
+
+@pytest.mark.parametrize("kind", ["file-contains", "yaml-path"])
+@pytest.mark.parametrize("match", ["any", "all"])
+def test_stat_failure_keeps_independent_positive_witnesses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, match: str
+) -> None:
+    repo = _make_repo(tmp_path, {"a": "irrelevant", "b": "permissions: {}"})
+    _git(repo, "init", "-q")
+    _git(repo, "add", "a", "b")
+    rule = (
+        _criterion("TEXT", kind, paths=["a", "b"], regex="permissions", match=match)
+        if kind == "file-contains"
+        else _criterion("TEXT", kind, files=["a", "b"], require=["permissions"], match=match)
+    )
+    module = _load_checker()
+    standard = module.load_standard(_write_standard(tmp_path, [rule]))
+    lstat = Path.lstat
+
+    def inspect(path: Path) -> os.stat_result:
+        if path == repo / "a":
+            raise PermissionError("metadata denied")
+        return lstat(path)
+
+    monkeypatch.setattr(Path, "lstat", inspect)
+    report = module.evaluate_repo(standard, "A/R", repo)
+    assert report["criteria"]["TEXT"]["status"] == ("pass" if match == "any" else "unavailable")
+
+
+def test_plain_directory_discovery_failure_is_not_an_empty_match(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _make_repo(tmp_path, {"blocked/data.json": "{}"})
+    module = _load_checker()
+    standard = _write_standard(
+        tmp_path, [_criterion("JSON", "file-exists", paths=["blocked/*.json"], on_empty="pass")]
+    )
+    scandir = os.scandir
+
+    def scan(path: Any) -> Any:
+        if str(path) == str(repo / "blocked"):
+            raise PermissionError("directory denied")
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", scan)
+    report = module.evaluate_repo(module.load_standard(standard), "A/R", repo)
+    assert report["criteria"]["JSON"]["status"] == "unavailable"
 
 
 def test_file_exists_glob_and_non_empty(tmp_path: Path) -> None:
@@ -422,6 +582,121 @@ def test_manifest_license_uses_only_admitted_index_paths(
     assert entry["status"] == ("pass" if admission == "tracked" else "fail"), entry["evidence"]
     if admission == "tracked":
         assert entry["evidence"].startswith(name + ":")
+
+
+@pytest.mark.parametrize(
+    ("blocked", "witness"),
+    [("package.json", "pyproject.toml"), ("pyproject.toml", "package.json")],
+)
+@pytest.mark.parametrize("failure", ["lstat", "read", "utf8", "oversized"])
+def test_manifest_license_retains_a_witness_or_reports_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, blocked: str, witness: str, failure: str
+) -> None:
+    module = _load_checker()
+    shipped = module.load_standard(SHIPPED_STANDARD).criteria_by_id["CORE-LICENSE"]
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion("CORE-LICENSE", "file-exists", **shipped.spec),
+            _criterion(
+                "UNKNOWN",
+                "file-exists",
+                path="LICENSE",
+                declared_in=[blocked, "empty.json"],
+                on_empty="pass",
+            ),
+            _criterion(
+                "EMPTY",
+                "file-exists",
+                path="LICENSE",
+                declared_in=["empty.json"],
+                on_empty="not-applicable",
+            ),
+        ],
+    )
+    repo = _make_repo(
+        tmp_path,
+        {
+            "package.json": '{"license": "MIT"}\n',
+            "pyproject.toml": '[project]\nlicense = "MIT"\n',
+            "empty.json": "{}",
+        },
+    )
+    _git(repo, "init", "-q")
+    _git(repo, "add", blocked, witness, "empty.json")
+    target = repo / blocked
+    if failure == "lstat":
+        lstat = Path.lstat
+
+        def inspect(path: Path) -> os.stat_result:
+            if path == target:
+                raise PermissionError("metadata denied")
+            return lstat(path)
+
+        monkeypatch.setattr(Path, "lstat", inspect)
+    elif failure == "read":
+        read_text = Path.read_text
+
+        def read(path: Path, *args: Any, **kwargs: Any) -> str:
+            if path == target:
+                raise PermissionError("read denied")
+            return read_text(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", read)
+    elif failure == "utf8":
+        target.write_bytes(target.read_bytes().replace(b"MIT", b"MIT\xff"))
+    else:
+        monkeypatch.setattr(module, "MAX_TEXT_BYTES", 100)
+        target.write_bytes(target.read_bytes() + b" " * 101)
+
+    report = module.build_single_report(
+        module.load_standard(standard),
+        "A/R",
+        repo,
+        tier="core",
+        github=False,
+        today=None,
+        github_client=None,
+    )
+    criteria = report["repos"]["A/R"]["criteria"]
+    assert criteria["CORE-LICENSE"]["status"] == "pass"
+    assert criteria["CORE-LICENSE"]["evidence"] == f"{witness}:license"
+    assert criteria["UNKNOWN"]["status"] == "unavailable"
+    assert criteria["UNKNOWN"]["evidence"].startswith(blocked + ":")
+    assert criteria["EMPTY"]["status"] == "not-applicable"
+    assert module.gate_exit_code(report) == 3
+
+
+def test_manifest_license_can_only_replace_an_optional_inaccessible_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _make_repo(tmp_path, {"LICENSE": "{}", "package.json": '{"license":"MIT"}'})
+    _git(repo, "init", "-q")
+    _git(repo, "add", "LICENSE", "package.json")
+    module = _load_checker()
+    spec = {"path": "LICENSE", "declared_in": ["package.json"]}
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion("ANY", "file-exists", **spec),
+            _criterion("ALL", "file-exists", match="all", **spec),
+            _criterion("PARSE", "file-exists", parses="json", **spec),
+        ],
+    )
+    lstat = Path.lstat
+
+    def inspect(path: Path) -> os.stat_result:
+        if path == repo / "LICENSE":
+            raise PermissionError("metadata denied")
+        return lstat(path)
+
+    monkeypatch.setattr(Path, "lstat", inspect)
+    criteria = module.evaluate_repo(module.load_standard(standard), "A/R", repo)["criteria"]
+    assert criteria["ANY"]["status"] == "pass"
+    assert criteria["ANY"]["evidence"] == "package.json:license"
+    for key in ("ALL", "PARSE"):
+        assert criteria[key]["status"] == "unavailable"
+        assert criteria[key]["evidence"] == "LICENSE: stat failed"
 
 
 @pytest.mark.parametrize(
@@ -685,6 +960,56 @@ def test_file_contains_floor_in_ci(tmp_path: Path) -> None:
         ]["status"]
         == "fail"
     )
+
+
+@pytest.mark.parametrize("witness", [True, False])
+@pytest.mark.parametrize(("blocked", "bad_read"), [("a.yml", False), ("z.yaml", True)])
+def test_cross_file_witnesses_survive_workflow_metadata_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, witness: bool, blocked: str, bad_read: bool
+) -> None:
+    module = _load_checker()
+    standard = _write_standard(
+        tmp_path,
+        [
+            _criterion("FLOOR", "file-contains", path="pyproject.toml", floor_in_ci=True),
+            _criterion("HOST", "file-contains", path="CNAME", cname_match=True),
+            _criterion("NODE", "file-contains", path=".nvmrc", node_pin=True),
+            _criterion(
+                "COVER", "file-contains", path="pyproject.toml", coverage_threshold_match=True
+            ),
+        ],
+    )
+    declarations = (
+        "python: '3.12'\nnode: '22'\nhost: example.org\nrun: pytest --cov-fail-under=90\n"
+    )
+    denied = f".github/workflows/{blocked}"
+    repo = _make_repo(
+        tmp_path,
+        {
+            "pyproject.toml": 'requires-python = ">=3.12"\nfail_under = 90\n',
+            "CNAME": "example.org\n",
+            ".nvmrc": "22\n",
+            denied: declarations,
+            ".github/workflows/ci.yml": declarations if witness else "run: pytest\n",
+        },
+    )
+    if bad_read:
+        (repo / ".github/workflows/bad.yml").write_bytes(b"\xff")
+    lstat = Path.lstat
+
+    def inspect(path: Path) -> os.stat_result:
+        if path == repo / denied:
+            raise PermissionError("metadata denied")
+        return lstat(path)
+
+    monkeypatch.setattr(Path, "lstat", inspect)
+    criteria = module.evaluate_repo(module.load_standard(standard), "A/R", repo)["criteria"]
+    for key in ("FLOOR", "HOST", "NODE"):
+        assert criteria[key]["status"] == ("pass" if witness else "unavailable")
+    assert criteria["COVER"]["status"] == "unavailable"
+    assert denied in criteria["COVER"]["evidence"]
+    if bad_read:
+        assert ".github/workflows/bad.yml" in criteria["COVER"]["evidence"]
 
 
 @pytest.mark.parametrize(

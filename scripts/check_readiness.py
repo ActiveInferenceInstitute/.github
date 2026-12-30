@@ -32,6 +32,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 from collections import Counter
@@ -588,6 +589,8 @@ class RepoIndex:
     files: tuple[str, ...]
     _cache: dict[tuple[str, ...], list[Path]] = field(default_factory=dict, repr=False)
 
+    inaccessible: set[Path] = field(default_factory=set, repr=False)
+
     def expand(self, patterns: list[str]) -> list[Path]:
         key = tuple(patterns)
         cached = self._cache.get(key)
@@ -606,9 +609,17 @@ class RepoIndex:
                 if matcher.match(relative) is None:
                     continue
                 candidate = self.repo_path / relative
-                if candidate.is_symlink() or not candidate.is_file():
+                try:
+                    mode = candidate.lstat().st_mode
+                except FileNotFoundError:
                     continue
-                matches.add(candidate)
+                except OSError:
+                    # Keep an unreadable candidate distinct from an absent one.
+                    self.inaccessible.add(candidate)
+                    matches.add(candidate)
+                    continue
+                if stat.S_ISREG(mode):
+                    matches.add(candidate)
         ordered = sorted(matches, key=lambda candidate: candidate.as_posix())
         self._cache[key] = ordered
         return list(ordered)
@@ -622,8 +633,12 @@ def build_repo_index(repo_path: Path) -> RepoIndex:
             raise EvidenceUnavailable("tracked file discovery failed: git ls-files unavailable")
         files = tuple(sorted(entry for entry in listing.split("\0") if entry))
         return RepoIndex(repo_path=repo_path, files=files)
+
+    def discovery_error(exc: OSError) -> None:
+        raise EvidenceUnavailable("file discovery failed: directory unavailable") from exc
+
     collected: list[str] = []
-    for root, directories, filenames in os.walk(repo_path):
+    for root, directories, filenames in os.walk(repo_path, onerror=discovery_error):
         directories[:] = sorted(
             directory
             for directory in directories
@@ -640,7 +655,11 @@ def build_repo_index(repo_path: Path) -> RepoIndex:
 
 
 def _expand(context: EvalContext, patterns: list[str]) -> list[Path]:
-    return context.index.expand(patterns)
+    paths = context.index.expand(patterns)
+    for path in paths:
+        if path in context.index.inaccessible:
+            raise EvidenceUnavailable(f"{_relative(path, context.repo_path)}: stat failed")
+    return paths
 
 
 def _relative(path: Path, repo_path: Path) -> str:
@@ -778,36 +797,51 @@ def evaluate_file_exists(criterion: Criterion, context: EvalContext) -> RunResul
     match_all = spec.get("match") == "all"
     non_empty = bool(spec.get("non_empty", False))
     parses = spec.get("parses")
-    matched = _expand(context, patterns)
+    matched = context.index.expand(patterns)
 
     missing = (
-        [pattern for pattern in patterns if not _expand(context, [pattern])] if match_all else []
+        [pattern for pattern in patterns if not context.index.expand([pattern])]
+        if match_all
+        else []
     )
     if not matched and missing:
         return RunResult("fail", "missing: " + ", ".join(missing))
-    if not matched:
-        declared = _license_from_manifest(spec, context)
-        if declared is not None:
-            return RunResult("pass", declared)
-        if not patterns:
-            return _empty_result(str(spec.get("on_empty", "fail")), "no paths declared")
-        return RunResult("fail", "none of: " + ", ".join(patterns))
 
     readable: list[Path] = []
     empty: list[str] = []
+    inaccessible: list[Path] = []
     for path in matched:
+        if path in context.index.inaccessible:
+            inaccessible.append(path)
+            continue
         try:
             if non_empty and path.stat().st_size == 0:
                 empty.append(_relative(path, context.repo_path))
                 continue
         except OSError:
-            return RunResult("unavailable", f"{_relative(path, context.repo_path)}: stat failed")
+            inaccessible.append(path)
+            continue
         readable.append(path)
+
+    # A declaration can also prove an "any" rule when the only candidate
+    # paths could not be inspected. It cannot waive a required parse or path.
+    if not matched or (not readable and not empty and not match_all and not parses):
+        declaration = _license_from_manifest(spec, context)
+        if declaration is not None:
+            return declaration
+    if not matched:
+        detail = "none of: " + ", ".join(patterns) if patterns else "no paths declared"
+        return _empty_result(str(spec.get("on_empty", "fail")), detail)
+
+    # One verified path proves existence for "any". Parsing needs every match.
+    if inaccessible and (match_all or parses or not readable):
+        name = _relative(inaccessible[0], context.repo_path)
+        return RunResult("unavailable", f"{name}: stat failed")
 
     problem = None
     if parses in ("json", "yaml"):
         problem = _required_problem(
-            [(path, _parse_result(path, parses)) for path in readable], context
+            [(path, _parse_result(path, parses)) for path in matched], context
         )
         if problem is not None and problem.status == "unavailable":
             return problem
@@ -824,34 +858,53 @@ def evaluate_file_exists(criterion: Criterion, context: EvalContext) -> RunResul
     return RunResult("pass", _relative(readable[0], context.repo_path))
 
 
-def _license_from_manifest(spec: dict[str, Any], context: EvalContext) -> str | None:
+def _license_from_manifest(spec: dict[str, Any], context: EvalContext) -> RunResult | None:
+    """Accept any admitted declaration, retaining uncertainty until one is found."""
     declared_in = _as_string_list(spec.get("declared_in"), "declared_in")
-    for path in _expand(context, declared_in):
+    unavailable = None
+    for path in context.index.expand(declared_in):
         name = _relative(path, context.repo_path)
-        if name.endswith(".json"):
-            try:
-                document = json.loads(path.read_text(encoding="utf-8"))
-            except OSError, json.JSONDecodeError:
-                continue
-            if isinstance(document, dict) and document.get("license"):
-                return f"{name}:license"
+        if path in context.index.inaccessible:
+            unavailable = unavailable or RunResult("unavailable", f"{name}: stat failed")
             continue
-        text = _read_text(path) or ""
+        text = _read_text(path, strict=True)
+        if text is None:
+            unavailable = unavailable or RunResult(
+                "unavailable", f"{name}: unreadable or oversized"
+            )
+            continue
         try:
-            document = yaml.safe_load(text)
-        except yaml.YAMLError:
-            document = None
-        if isinstance(document, dict):
-            project = document.get("project")
-            if isinstance(project, dict) and project.get("license"):
-                return f"{name}:project.license"
-            tool = document.get("tool")
-            if isinstance(tool, dict):
-                poetry = tool.get("poetry")
-                if isinstance(poetry, dict) and poetry.get("license"):
-                    return f"{name}:tool.poetry.license"
-        if re.search(r"(?m)^\s*license\s*=", text):
-            return f"{name}:license"
+            field_name = _license_field(name, text)
+        except ValueError, OverflowError, RecursionError:
+            unavailable = unavailable or RunResult("unavailable", f"{name}: decoder limit")
+            continue
+        if field_name is not None:
+            return RunResult("pass", f"{name}:{field_name}")
+    return unavailable
+
+
+def _license_field(name: str, text: str) -> str | None:
+    if name.endswith(".json"):
+        try:
+            document = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+        return "license" if isinstance(document, dict) and document.get("license") else None
+    try:
+        document = yaml.safe_load(text)
+    except yaml.YAMLError:
+        document = None
+    if isinstance(document, dict):
+        project = document.get("project")
+        if isinstance(project, dict) and project.get("license"):
+            return "project.license"
+        tool = document.get("tool")
+        if isinstance(tool, dict):
+            poetry = tool.get("poetry")
+            if isinstance(poetry, dict) and poetry.get("license"):
+                return "tool.poetry.license"
+    if re.search(r"(?m)^\s*license\s*=", text):
+        return "license"
     return None
 
 
@@ -917,14 +970,20 @@ def evaluate_file_contains(criterion: Criterion, context: EvalContext) -> RunRes
         return _node_pin(context)
 
     patterns = _patterns(spec)
-    files = _expand(context, patterns)
+    files = context.index.expand(patterns)
     if not files:
         return _empty_result(
             str(spec.get("on_empty", "fail")), "no files matched: " + ", ".join(patterns)
         )
     match_all = spec.get("match") == "all"
     results: list[tuple[Path, RunResult]] = [
-        (path, _file_contains_result(path, spec)) for path in files
+        (
+            path,
+            RunResult("unavailable", "stat failed")
+            if path in context.index.inaccessible
+            else _file_contains_result(path, spec),
+        )
+        for path in files
     ]
     if match_all:
         problem = _required_problem(results, context)
@@ -959,8 +1018,10 @@ def _read_optional(context: EvalContext, name: str) -> str | RunResult:
 def _read_ci_text(context: EvalContext) -> tuple[str, RunResult | None]:
     chunks: list[str] = []
     unreadable: list[str] = []
-    for path in _expand(context, list(WORKFLOW_GLOBS)):
-        text = _read_text(path, strict=True)
+    # A readable peer can witness a floor, host or pin. Coverage needs every
+    # workflow, so keep metadata failures alongside any failed reads.
+    for path in context.index.expand(list(WORKFLOW_GLOBS)):
+        text = None if path in context.index.inaccessible else _read_text(path, strict=True)
         if text is None:
             unreadable.append(_relative(path, context.repo_path))
         elif text:
@@ -1064,7 +1125,7 @@ def evaluate_yaml_path(criterion: Criterion, context: EvalContext) -> RunResult:
     if raw_files is None:
         raw_files = spec.get("file")
     patterns = _as_string_list(raw_files, "files")
-    files = _expand(context, patterns)
+    files = context.index.expand(patterns)
     if not files:
         return _empty_result(
             str(spec.get("on_empty", "not-applicable")),
@@ -1073,6 +1134,9 @@ def evaluate_yaml_path(criterion: Criterion, context: EvalContext) -> RunResult:
     match_all = spec.get("match", "all") == "all"
     results: list[tuple[Path, RunResult]] = []
     for path in files:
+        if path in context.index.inaccessible:
+            results.append((path, RunResult("unavailable", "stat failed")))
+            continue
         text = _read_text(path, strict=True)
         if text is None:
             results.append((path, RunResult("unavailable", "file could not be read")))
@@ -1483,7 +1547,10 @@ def evaluate_repo(
                 "evidence": f"tier {resolved_tier} excludes {', '.join(criterion.within)}",
             }
             continue
-        result = evaluate_criterion(criterion, context)
+        try:
+            result = evaluate_criterion(criterion, context)
+        except EvidenceUnavailable as exc:
+            result = RunResult("unavailable", str(exc))
         status = result.status
         evidence = result.evidence
         if status == "fail" and criterion.id in waivers:
