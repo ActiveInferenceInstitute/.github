@@ -20,6 +20,7 @@ keeps them honest.
 | `julia-ci.yml` | `tests and notebooks (julia <v>)` | Julia instantiate, `Pkg.test()` and optional notebook execution. |
 | `html-ci.yml` | `validate`, `links` | Command-driven static-HTML/content validation, formatting and link checks. |
 | `gnn-conformance.yml` | `gnn conformance (pinned)` | Installs a **pinned** Generalized Notation Notation revision and runs a conformance command. |
+| `gnn-domain-ci.yml` | `reference (offline replay)`, `reference push (offline replay)`, `ubuntu advisory (non-blocking)`, `julia replay (optional native lane)` | The parameterized `gnn-domain-*` CI template: authoritative macOS reference matrix, single-Python push lane, advisory Ubuntu lane, optional Lean and Julia lanes; see the [gnn-domain CI guide](gnn-domain-ci.md). |
 | `readiness.yml` | `readiness` | Runs this repository's checker against the caller with `--check`. |
 | `actionlint.yml` | `actionlint` | Lints the caller's `.github/workflows/` with actionlint. |
 | `calendar-release.yml` | `calendar-release` | Validates a proposed calendar release tag with the checker at a reviewed 40-hex revision. |
@@ -128,6 +129,10 @@ Pin the `uses:` to a 40-hex commit SHA, not a branch or tag: a floating ref sile
 gate. `ORG-REUSABLE-WORKFLOWS` runs `actionlint`, which validates workflow syntax and expressions
 but does not verify that a version comment matches the pinned SHA; review the comment against
 upstream whenever you change a pin.
+
+The `gnn-domain-*` family has its own template with `paths-ignore` filters, a weekly schedule,
+`workflow_dispatch`, a single-Python push lane and an advisory Ubuntu lane. Use the
+[gnn-domain CI guide](gnn-domain-ci.md) for its caller template and input overrides.
 
 ## Code owners and review rulesets
 

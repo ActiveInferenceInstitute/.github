@@ -1,0 +1,444 @@
+# Reusable gnn-domain CI gate. `on: workflow_call` only; callers pin by SHA.
+#
+# The caller declares the triggers, path filters, permissions and concurrency;
+# docs/guides/gnn-domain-ci.md carries the SHA-pinned caller template. The
+# lanes follow the gnn-domain-* family CI shape:
+#
+#   reference          full python-versions matrix on non-push events
+#                      (pull_request, schedule, workflow_dispatch)
+#   reference-push     single Python on push to main
+#   ubuntu-advisory    advisory ubuntu-latest fast Linux signal, never blocking
+#   julia-replay       optional advisory Julia lane, never blocking
+#
+# The macOS reference lane stays authoritative: `sh run.sh evidence` replays
+# committed evidence byte-for-byte on macOS, and Linux recomputation has shown
+# last-digit differences (music, replication-design, proof-repair, sport #4).
+# The advisory Ubuntu lane is a fast, non-blocking Linux signal only. Never
+# make an advisory or continue-on-error job a required check.
+#
+# Job names keep the base strings of the previous in-repo template. Adopting a
+# reusable workflow reports `<caller job name> / <callee job name>` checks (see
+# docs/guides/workflows.md#required-context-reproduction), so adopt only where
+# no required status-check context exists (the 20 gnn-domain-* repositories had
+# no protection on 2026-12-31) or after a hosted naming canary.
+name: gnn-domain-ci (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      runner-label:
+        description: >-
+          Runner label for the authoritative reference lanes. Keep a macOS label
+          (macos-latest, or macos-26 where the committed evidence bytes were
+          recorded there) for byte-exact evidence replay.
+        required: false
+        type: string
+        default: "macos-latest"
+      python-versions:
+        description: JSON array of CPython versions for the full matrix on pull_request, schedule and workflow_dispatch.
+        required: false
+        type: string
+        default: '["3.14", "3.15"]'
+      single-python-version:
+        description: >-
+          Single CPython version for the push-to-main lane and the advisory
+          Ubuntu and Julia lanes; set it to one of python-versions.
+        required: false
+        type: string
+        default: "3.15"
+      uv-version:
+        description: uv release to install. Pin it; never leave it floating.
+        required: false
+        type: string
+        default: "0.13.12"
+      enable-cache:
+        description: Enable the uv cache keyed on cache-dependency-glob (uv.lock).
+        required: false
+        type: boolean
+        default: true
+      cache-dependency-glob:
+        description: Glob, relative to working-directory, that keys the uv cache.
+        required: false
+        type: string
+        default: "**/uv.lock"
+      working-directory:
+        description: Directory that contains the project and its run.sh.
+        required: false
+        type: string
+        default: "."
+      max-parallel:
+        description: Maximum concurrent matrix legs on non-push events; set 1 to warm the Lean elan cache once.
+        required: false
+        type: number
+        default: 2
+      extra-setup-command:
+        description: >-
+          Extra shell steps run after uv, Python and optional Lean setup and
+          before the evidence and check commands; empty skips them. Multi-line
+          commands are allowed; PYTHON is exported as the pinned interpreter.
+        required: false
+        type: string
+        default: ""
+      evidence-command:
+        description: Command that verifies the committed evidence manifest; empty skips it.
+        required: false
+        type: string
+        default: "sh run.sh evidence"
+      check-command:
+        description: Command that runs the offline suite; empty skips it.
+        required: false
+        type: string
+        default: "sh run.sh check"
+      advisory-ubuntu:
+        description: Run the advisory ubuntu-latest lane (continue-on-error true) for fast Linux signal.
+        required: false
+        type: boolean
+        default: true
+      enable-lean:
+        description: Install and cache the Lean toolchain from lean-toolchain (elan) in the Python lanes.
+        required: false
+        type: boolean
+        default: false
+      enable-julia:
+        description: Run the optional advisory Julia replay lane (continue-on-error true).
+        required: false
+        type: boolean
+        default: false
+      julia-version:
+        description: Julia version for the optional Julia lane.
+        required: false
+        type: string
+        default: "1.13"
+      julia-command:
+        description: Command run by the optional Julia lane, with PYTHON exported as the pinned interpreter.
+        required: false
+        type: string
+        default: "sh run.sh check"
+
+permissions:
+  contents: read
+
+concurrency:
+  # The prefix keeps this group distinct from the caller's own concurrency
+  # group, so the callee never cancels the caller run that invoked it.
+  group: gnn-domain-ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  reference:
+    # Full matrix on pull_request, schedule and workflow_dispatch; the push
+    # event runs the single-Python reference-push lane instead.
+    name: reference (offline replay)
+    if: ${{ github.event_name != 'push' }}
+    runs-on: ${{ inputs.runner-label }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      max-parallel: ${{ inputs.max-parallel }}
+      matrix:
+        python-version: ${{ fromJSON(inputs.python-versions) }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Check out the caller repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ inputs.uv-version }}
+          python-version: ${{ matrix.python-version }}
+          enable-cache: ${{ inputs.enable-cache }}
+          cache-dependency-glob: ${{ inputs.cache-dependency-glob }}
+
+      - name: Cache the elan toolchain
+        if: ${{ inputs.enable-lean }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/lean-toolchain') }}
+          restore-keys: |
+            elan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install elan
+        if: ${{ inputs.enable-lean }}
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl --proto '=https' --tlsv1.2 -sSf https://elan.lean-lang.org/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Install the pinned Lean toolchain
+        if: ${{ inputs.enable-lean }}
+        shell: bash
+        timeout-minutes: 10
+        run: elan toolchain install "$(cat lean-toolchain)"
+
+      - name: Resolve the pinned interpreter
+        id: python
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "path=$(uv python find '${{ matrix.python-version }}')" >> "$GITHUB_OUTPUT"
+
+      - name: Extra setup steps
+        if: ${{ inputs.extra-setup-command != '' }}
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.path }}
+        run: ${{ inputs.extra-setup-command }}
+
+      - name: Evidence manifest check
+        if: ${{ inputs.evidence-command != '' }}
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.path }}
+        run: ${{ inputs.evidence-command }}
+
+      - name: Unit and publication tests
+        if: ${{ inputs.check-command != '' }}
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.path }}
+        run: ${{ inputs.check-command }}
+
+  reference-push:
+    # Single-Python post-merge lane: one reference leg per push instead of the
+    # full matrix, which was the main source of duplicate macOS minutes. The
+    # caller's concurrency group and paths-ignore decide which pushes run.
+    name: reference push (offline replay)
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ${{ inputs.runner-label }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Check out the caller repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ inputs.uv-version }}
+          python-version: ${{ inputs.single-python-version }}
+          enable-cache: ${{ inputs.enable-cache }}
+          cache-dependency-glob: ${{ inputs.cache-dependency-glob }}
+
+      - name: Cache the elan toolchain
+        if: ${{ inputs.enable-lean }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/lean-toolchain') }}
+          restore-keys: |
+            elan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install elan
+        if: ${{ inputs.enable-lean }}
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl --proto '=https' --tlsv1.2 -sSf https://elan.lean-lang.org/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Install the pinned Lean toolchain
+        if: ${{ inputs.enable-lean }}
+        shell: bash
+        timeout-minutes: 10
+        run: elan toolchain install "$(cat lean-toolchain)"
+
+      - name: Resolve the pinned interpreter
+        id: python
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "path=$(uv python find '${{ inputs.single-python-version }}')" >> "$GITHUB_OUTPUT"
+
+      - name: Extra setup steps
+        if: ${{ inputs.extra-setup-command != '' }}
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.path }}
+        run: ${{ inputs.extra-setup-command }}
+
+      - name: Evidence manifest check
+        if: ${{ inputs.evidence-command != '' }}
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.path }}
+        run: ${{ inputs.evidence-command }}
+
+      - name: Unit and publication tests
+        if: ${{ inputs.check-command != '' }}
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.path }}
+        run: ${{ inputs.check-command }}
+
+  ubuntu-advisory:
+    # Fast Linux signal only. continue-on-error keeps this lane advisory; the
+    # macOS reference lane remains authoritative for byte-exact evidence.
+    name: ubuntu advisory (non-blocking)
+    if: ${{ inputs.advisory-ubuntu }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Check out the caller repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ inputs.uv-version }}
+          python-version: ${{ inputs.single-python-version }}
+          enable-cache: ${{ inputs.enable-cache }}
+          cache-dependency-glob: ${{ inputs.cache-dependency-glob }}
+
+      - name: Cache the elan toolchain
+        if: ${{ inputs.enable-lean }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/lean-toolchain') }}
+          restore-keys: |
+            elan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install elan
+        if: ${{ inputs.enable-lean }}
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl --proto '=https' --tlsv1.2 -sSf https://elan.lean-lang.org/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Install the pinned Lean toolchain
+        if: ${{ inputs.enable-lean }}
+        shell: bash
+        timeout-minutes: 10
+        run: elan toolchain install "$(cat lean-toolchain)"
+
+      - name: Resolve the pinned interpreter
+        id: python
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "path=$(uv python find '${{ inputs.single-python-version }}')" >> "$GITHUB_OUTPUT"
+
+      - name: Extra setup steps
+        if: ${{ inputs.extra-setup-command != '' }}
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.path }}
+        run: ${{ inputs.extra-setup-command }}
+
+      - name: Evidence manifest check
+        if: ${{ inputs.evidence-command != '' }}
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.path }}
+        run: ${{ inputs.evidence-command }}
+
+      - name: Unit and publication tests
+        if: ${{ inputs.check-command != '' }}
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.path }}
+        run: ${{ inputs.check-command }}
+
+  julia-replay:
+    # Optional advisory Julia lane, matching the julia-replay lane shape used
+    # by gnn-domain-life-phenotype: ubuntu-latest with continue-on-error, so an
+    # absent or failing Julia suite never blocks the Python reference lane.
+    name: julia replay (optional native lane)
+    if: ${{ inputs.enable-julia }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Check out the caller repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ inputs.uv-version }}
+          python-version: ${{ inputs.single-python-version }}
+          enable-cache: ${{ inputs.enable-cache }}
+          cache-dependency-glob: ${{ inputs.cache-dependency-glob }}
+
+      - name: Set up Julia
+        uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+        with:
+          version: ${{ inputs.julia-version }}
+
+      - name: Cache Julia depot
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.julia
+          key: julia-depot-${{ runner.os }}-${{ runner.arch }}-${{ inputs.julia-version }}-${{ hashFiles('**/Project.toml', '**/Manifest.toml') }}
+          restore-keys: |
+            julia-depot-${{ runner.os }}-${{ runner.arch }}-${{ inputs.julia-version }}-
+
+      - name: Resolve the pinned interpreter
+        id: python
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "path=$(uv python find '${{ inputs.single-python-version }}')" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse an empty Julia command
+        shell: bash
+        env:
+          JULIA_COMMAND: ${{ inputs.julia-command }}
+        run: |
+          set -euo pipefail
+          if [ -z "$JULIA_COMMAND" ]; then
+            echo "::error::julia-command must not be empty when enable-julia is true"
+            exit 1
+          fi
+
+      - name: Extra setup steps
+        if: ${{ inputs.extra-setup-command != '' }}
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.path }}
+        run: ${{ inputs.extra-setup-command }}
+
+      - name: Record the Julia version
+        shell: bash
+        run: julia --version
+
+      - name: Run the optional Julia lane
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.path }}
+        run: ${{ inputs.julia-command }}

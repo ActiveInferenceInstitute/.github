@@ -15,6 +15,7 @@ the entry point for people who want to understand, run or extend that standard.
 | [`ledger.md`](reference/ledger.md) | The public-only ledger: build, boundary rules and the machine-checked public/private split. |
 | [Archived repositories](reference/archives.md) | Open a public reader guide at a frozen revision and locate the source behind a historical reference. |
 | [`workflows.md`](guides/workflows.md) | The reusable `workflow_call` workflows and the shared composite action. |
+| [gnn-domain CI](guides/gnn-domain-ci.md) | The `gnn-domain-ci.yml` reusable workflow for the `gnn-domain-*` family: lanes, inputs, the SHA-pinned caller template and the adoption plan. |
 | [`testing.md`](guides/testing.md) | Offline tests, lint, type checking, [nested validation guides](guides/testing.md#include-nested-authoring-and-validation-guides), [paired guide checks](guides/testing.md#include-generated-guides-alongside-an-edition), [rendered page discovery](guides/testing.md#discover-pages-in-a-rendered-edition) and [receipt verification](guides/testing.md#check-the-edition-against-its-build-receipt). |
 
 The human contract for the standard itself lives next to the data it describes:
