@@ -31,6 +31,7 @@ The modular documentation lives in [`docs/`](docs/README.md):
 | [`docs/reference/checker.md`](docs/reference/checker.md) | `check_readiness.py`: CLI, report schema, exit codes, determinism |
 | [`docs/reference/ledger.md`](docs/reference/ledger.md) | the public-only ledger, its builder and the boundary command |
 | [`docs/guides/workflows.md`](docs/guides/workflows.md) | the reusable `workflow_call` workflows and the composite action |
+| [`docs/guides/gnn-domain-ci.md`](docs/guides/gnn-domain-ci.md) | the `gnn-domain-*` CI template, its inputs and the SHA-pinned caller |
 | [`docs/guides/testing.md`](docs/guides/testing.md) | the offline suite, lint and typecheck |
 
 The criterion contract itself stays beside its data: [`standards/README.md`](standards/README.md).
