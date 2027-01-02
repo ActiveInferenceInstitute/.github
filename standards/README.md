@@ -92,6 +92,7 @@ empty successful rules.
 | `declared_in` | `file-exists` | manifest paths resolved through the admitted repository index; a license field may satisfy an otherwise unmatched criterion, but ignored or untracked manifests cannot supply evidence |
 | `timeout` | `command` | a positive whole number of seconds; a timeout reports `unavailable` |
 | `skip_if_no_paths` | `command` | `not-applicable` when none of the declared paths matched |
+| `runner_jobs_only` | `yaml-path` | Optional Boolean for job wildcard requirements. Defaults to false. See the runner timeout preview below. |
 | `require` / `expect` | `yaml-path` | dotted paths that must resolve, or a dotted path and the value it must equal |
 | `ecosystems` / `precedence` | `yaml-path` | the lockfile-to-ecosystem map and its precedence groups |
 | `endpoint` / `endpoints` | `github-api` | REST paths using `{repo}` and `{org}`, and no other placeholder |
@@ -259,16 +260,22 @@ so. Either value satisfies the criterion, because the value is the workflow
 owner's decision and the failure it measures is silence — a workflow that
 inherits whatever GitHub's default happens to be for its trigger.
 
-### Known limitation: a reusable-workflow call job cannot declare `timeout-minutes`
+### Preview of time limits for runner jobs and reusable workflows
 
-`CORE-CI-TIMEOUT` requires every job to declare `timeout-minutes`. A job that
-calls a reusable workflow (`uses:` at job level) accepts only `name`, `uses`,
-`with`, `secrets`, `needs`, `if` and `permissions`; `actionlint` rejects the key
-there, and the bound belongs to the called workflow. Where a checked workflow
-contains such a job, the criterion keeps reporting a failure that cannot be fixed
-inside the repository. The adopting repository adds `timeout-minutes` to the
-reusable workflow it calls; `ActiveInferenceJournal` and `GEO_INFER` measure this
-way today.
+The published 1.1.0 catalogue checks every job. GitHub rejects a timeout on
+a job that calls a reusable workflow, so these callers can report a false
+failure. To preview the correction in a private copy of the catalogue, set
+`runner_jobs_only: true` in the `CORE-CI-TIMEOUT` spec. Use this option with
+`yaml-path` requirements under `jobs.*.` to omit
+job-level calls to local or remote reusable workflows. Step-level actions,
+malformed calls and jobs with `runs-on` or `steps` stay in scope. An empty
+jobs mapping fails. An unreadable workflow remains `unavailable`.
+
+The checker scans local workflow files independently, including reusable
+workflows. A caller does not establish the timeout in another repository.
+Check that repository at the referenced revision. When all files contain
+only calls, the result is `not-applicable`. Older catalogues retain their
+original wildcard behavior.
 
 ### Known limitation: the org tier does not measure the `workflow_call` trigger
 

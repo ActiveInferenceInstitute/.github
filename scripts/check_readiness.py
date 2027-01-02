@@ -480,6 +480,18 @@ def _validate_spec(criterion_id: str, kind: str, spec: dict[str, Any]) -> None:
             raise ConfigError(f"{criterion_id}: file-contains needs a match rule")
         _validate_match_rules(criterion_id, spec)
     elif kind == "yaml-path":
+        if "runner_jobs_only" in spec:
+            if not isinstance(spec["runner_jobs_only"], bool):
+                raise ConfigError(f"{criterion_id}: runner_jobs_only must be a boolean")
+            if spec["runner_jobs_only"] and (
+                "expect" in spec
+                or "ecosystems" in spec
+                or not spec.get("require")
+                or not all(
+                    key.startswith("jobs.*.") for key in _as_string_list(spec["require"], "require")
+                )
+            ):
+                raise ConfigError(f"{criterion_id}: runner_jobs_only requires jobs.* paths only")
         if not any(key in spec for key in ("file", "files")):
             raise ConfigError(f"{criterion_id}: yaml-path needs file or files")
         if not any(key in spec for key in ("require", "expect", "ecosystems")):
@@ -1119,6 +1131,23 @@ def _node_pin(context: EvalContext) -> RunResult:
     return problem or RunResult("fail", f"Node pin {pin} does not appear in any workflow")
 
 
+def _calls_workflow(job: Any) -> bool:
+    """Recognize a job-level workflow call, never an action step or a mixed job."""
+    if not isinstance(job, dict) or "runs-on" in job or "steps" in job:
+        return False
+    uses = job.get("uses")
+    if not isinstance(uses, str):
+        return False
+    return (
+        re.fullmatch(
+            r"(?:\./\.github/workflows/[\w.-]+\.ya?ml"
+            r"|[\w.-]+/[\w.-]+/\.github/workflows/[\w.-]+\.ya?ml@[^\s@]+)",
+            uses,
+        )
+        is not None
+    )
+
+
 def evaluate_yaml_path(criterion: Criterion, context: EvalContext) -> RunResult:
     spec = criterion.spec
     raw_files = spec.get("files")
@@ -1146,7 +1175,18 @@ def evaluate_yaml_path(criterion: Criterion, context: EvalContext) -> RunResult:
         except yaml.YAMLError, ValueError, OverflowError, RecursionError:
             results.append((path, RunResult("unavailable", "document does not parse")))
             continue
+        if spec.get("runner_jobs_only"):
+            jobs = document.get("jobs") if isinstance(document, dict) else None
+            if not isinstance(jobs, dict) or not jobs:
+                results.append((path, RunResult("fail", "expected a nonempty jobs mapping")))
+                continue
+            runners = {key: job for key, job in jobs.items() if not _calls_workflow(job)}
+            if not runners:
+                continue
+            document = {**document, "jobs": runners}
         results.append((path, _requires(document, spec, context, criterion.id)))
+    if not results:
+        return RunResult("not-applicable", "only reusable workflow calls, no runner jobs")
     if match_all:
         problem = _required_problem(results, context)
         if problem is not None:
