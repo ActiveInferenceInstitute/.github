@@ -2611,3 +2611,79 @@ def test_cross_file_coverage_compares_each_workflow(tmp_path: Path, other: str) 
     standard = _write_standard(tmp_path, [rule])
     result = _run_cli(*_repo_args(repo, standard, "--json", "--check"))
     assert result.returncode == (1 if other == "8.9e1" else 0)
+
+
+@pytest.mark.parametrize(
+    ("job", "expected"),
+    [
+        ("uses: ./.github/workflows/check.yml", "not-applicable"),
+        ("uses: org/repo/.github/workflows/check.yaml@v2", "not-applicable"),
+        ("uses: org/repo/.github/workflows/check.yaml", "fail"),
+        ("uses: actions/checkout@main", "fail"),
+        ("uses: ./.github/workflows/check.yml\n    runs-on: ubuntu-latest", "fail"),
+        ("uses: ./.github/workflows/check.yml\n    steps: []", "fail"),
+        ("steps: [{uses: actions/checkout@main}]", "fail"),
+        ("runs-on: ubuntu-latest", "fail"),
+        ("runs-on: ubuntu-latest\n    timeout-minutes: 5", "pass"),
+        ("steps: [", "unavailable"),
+    ],
+)
+def test_runner_jobs_preview(tmp_path: Path, job: str, expected: str) -> None:
+    module = _load_checker()
+    repo = _make_repo(
+        tmp_path,
+        {
+            ".github/workflows/ci.yml": (
+                "jobs:\n  delegate:\n    uses: ./.github/workflows/check.yml\n  test:\n    " + job
+            )
+        },
+    )
+    standard = module.load_standard(SHIPPED_STANDARD)
+    rule = standard.criteria_by_id["CORE-CI-TIMEOUT"]
+    one_rule = _write_standard(
+        tmp_path, [_criterion(rule.id, rule.kind, **{**rule.spec, "runner_jobs_only": True})]
+    )
+    report = module.evaluate_repo(module.load_standard(one_rule), "A/R", repo)
+    assert report["criteria"][rule.id]["status"] == expected
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("jobs: {}", "fail"),
+        ("jobs: []", "fail"),
+        ("jobs: {test: {runs-on: ubuntu-latest}}", "fail"),
+        ("jobs: {test: {runs-on: ubuntu-latest, timeout-minutes: 10}}", "pass"),
+        ("jobs: [", "unavailable"),
+    ],
+)
+def test_local_reusable_workflow_must_bound_its_own_jobs(
+    tmp_path: Path, body: str, expected: str
+) -> None:
+    module = _load_checker()
+    repo = _make_repo(
+        tmp_path,
+        {
+            ".github/workflows/caller.yml": "jobs: {test: {uses: ./.github/workflows/test.yml}}",
+            ".github/workflows/test.yml": "on: workflow_call\n" + body,
+        },
+    )
+    rule = module.load_standard(SHIPPED_STANDARD).criteria_by_id["CORE-CI-TIMEOUT"]
+    standard = _write_standard(
+        tmp_path, [_criterion(rule.id, rule.kind, **{**rule.spec, "runner_jobs_only": True})]
+    )
+    report = module.evaluate_repo(module.load_standard(standard), "A/R", repo)
+    assert report["criteria"][rule.id]["status"] == expected
+
+
+@pytest.mark.parametrize("options", [{"runner_jobs_only": "true"}, {"runner_jobs_only": True}])
+def test_runner_job_scope_rejects_invalid_config(
+    tmp_path: Path, options: dict[str, object]
+) -> None:
+    module = _load_checker()
+    standard = _write_standard(
+        tmp_path,
+        [_criterion("Y", "yaml-path", file="ci.yml", require=["permissions"], **options)],
+    )
+    with pytest.raises(module.ConfigError, match="runner_jobs_only"):
+        module.load_standard(standard)

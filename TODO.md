@@ -56,13 +56,12 @@ decisions" because tightening them is a policy choice, not a bug.
 
 ## Owner decisions
 
-- [ ] Catalogue version `1.1.0` is current; repository manifests may lag it (the field is
+- [ ] Catalogue version `1.1.0` is current. Repository manifests may lag it (the field is
       informational). Decide whether to chase every adopter's `standard_version`.
 - [ ] `CORE-CI-ON` measures trigger presence, not that `push` targets the default branch. Making
       it check the branch is a new non-blocking criterion under the ratchet, not a tightening.
-- [ ] A reusable-workflow call job cannot declare `timeout-minutes` (`actionlint` rejects it), so
-      `CORE-CI-TIMEOUT` reports an unfixable failure for that shape. The bound belongs to the
-      called workflow.
+- [ ] Promote the tested `runner_jobs_only` option for `CORE-CI-TIMEOUT` with the next
+      catalogue version and regenerated public ledger. The current snapshot uses 1.1.0.
 - [ ] The `org` tier does not measure that each reusable workflow is `on: workflow_call` only;
       `ORG-REUSABLE-WORKFLOWS` only proves lint-clean. A dedicated criterion would need review.
 - [ ] **Code-owner review is not enforced by a ruleset.** `CODEOWNERS` is declarative until an
