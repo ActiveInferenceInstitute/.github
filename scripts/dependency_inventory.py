@@ -84,6 +84,16 @@ def packages(entries: object) -> Iterator[Row]:
         yield item
 
 
+def artifact_digest(artifact: object) -> str:
+    """Return a declared uv artifact hash without exposing its download location."""
+    if not isinstance(artifact, dict):
+        raise TypeError("Invalid uv artifact")
+    digest = artifact.get("hash")
+    if not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+        raise ValueError("Missing or unsupported uv artifact digest")
+    return digest.removeprefix("sha256:")
+
+
 def uv(row: Row) -> Row:
     source = row["source"]
     if not isinstance(source, dict) or len(source) != 1:
@@ -96,7 +106,12 @@ def uv(row: Row) -> Row:
         revision = pin(value.partition("#")[2])
     elif kind not in ("registry", "editable", "virtual", "path", "url", "directory"):
         raise ValueError("Unsupported source")
-    return record(row, row["name"], kind, revision, require_version=kind == "registry")
+    item = record(row, row["name"], kind, revision, require_version=kind == "registry")
+    if "sdist" in row:
+        item["sdist_sha256"] = artifact_digest(row["sdist"])
+    if "wheels" in row:
+        item["wheel_sha256"] = [artifact_digest(wheel) for wheel in packages(row["wheels"])]
+    return item
 
 
 def unique_object(pairs: list[tuple[str, Any]]) -> Row:

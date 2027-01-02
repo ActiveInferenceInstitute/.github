@@ -46,7 +46,7 @@ The report binds each input to the commit, relative path, Git blob and SHA-256 o
 Each record includes a digest of its canonical JSON representation. Repeated names stay
 separate. Compare the source, revision, version including any local suffix, and package
 record digest. A changed digest can reflect a dependency edge or hash even if the version
-is unchanged. A record hash is not a wheel checksum.
+is unchanged. The record hash covers the package entry as a whole.
 
 | Committed input | Recorded detail | Limit |
 | --- | --- | --- |
@@ -140,6 +140,20 @@ To reproduce the [manuscript example](../manuscript/02_replay.md), use the publi
 jq '[.files[] | select(.file=="bun.lock") | .records[]] |
     [length, (unique_by(.name,.version)|length), (unique_by(.name)|length)]' current.json
 ```
+
+### Compare uv distribution files
+
+For each package in `uv.lock`, compare `sdist_sha256` for the source archive and
+`wheel_sha256` for the ordered list of wheels. Match the package name, source and
+version first. Two locks can list different wheels for the same release when they
+target different Python versions. Check each changed digest against the files for
+the intended interpreter and platform before accepting a dependency update.
+
+A missing field means the package declared no such entry. An empty list means the
+lock explicitly listed zero wheels. When an artifact entry lacks a lowercase
+SHA-256 digest or uses an unsupported format, the command withholds that file's
+records and exits with code 3. Download URLs stay out of the report. The values
+come from the lock and cannot confirm which file a user downloaded or installed.
 
 ## Record a remediation
 

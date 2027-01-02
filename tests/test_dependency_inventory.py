@@ -76,6 +76,62 @@ source={editable="."}
     assert len({r["record_sha256"] for r in f["records"]}) == 3
 
 
+def test_uv_artifacts_preserve_kind_and_order_without_locations(tmp_path: Path) -> None:
+    first, second = "ab" * 32, "12" * 32
+    lock = f"""version=1
+[[package]]
+name="example"
+version="1.0"
+source={{registry="https://example.org/simple"}}
+sdist={{url="https://private-key@example.org/source",hash="sha256:{first}"}}
+wheels=[
+    {{url="https://private-key@example.org/linux",hash="sha256:{second}"}},
+    {{url="https://private-key@example.org/windows",hash="sha256:{first}"}},
+]
+[[package]]
+name="project"
+source={{editable="."}}
+"""
+    rev = commit(tmp_path, {"uv.lock": lock})
+    package, root = read(tmp_path, rev)["files"][0]["records"]
+    assert package["sdist_sha256"] == first
+    assert package["wheel_sha256"] == [second, first]
+    assert "sdist_sha256" not in root and "wheel_sha256" not in root
+
+    changed = commit(tmp_path, {"uv.lock": lock.replace(second, "cd" * 32)})
+    updated = read(tmp_path, changed)["files"][0]["records"][0]
+    assert updated["version"] == package["version"]
+    assert updated["wheel_sha256"] == ["cd" * 32, first]
+    assert updated["record_sha256"] != package["record_sha256"]
+
+
+@pytest.mark.parametrize(
+    "artifacts",
+    [
+        'sdist = "private-key"',
+        'sdist = {hash="sha256:abcd"}',
+        'wheels = [{url="https://private-key@example.org"}]',
+        'wheels = [{hash="sha256:' + "z" * 64 + '"}]',
+        'wheels = [{hash="sha256:' + "a" * 64 + '"}, {hash=42}]',
+        'wheels = {hash="sha256:' + "b" * 64 + '"}',
+    ],
+)
+def test_uv_unsupported_artifacts_withhold_the_file(tmp_path: Path, artifacts: str) -> None:
+    lock = """version=1
+[[package]]
+name="root"
+source={editable="."}
+[[package]]
+name="other"
+version="2.0"
+source={registry="https://example.org/simple"}
+"""
+    rev = commit(tmp_path, {"uv.lock": lock + artifacts})
+    (entry,) = read(tmp_path, rev, status=3)["files"]
+    assert entry["status"] == "invalid-or-unsupported"
+    assert entry["records"] == []
+
+
 def test_ecosystems(tmp_path: Path) -> None:
     npm = {
         "lockfileVersion": 3,
