@@ -87,7 +87,7 @@ def packages(entries: object) -> Iterator[Row]:
 def artifact_digest(artifact: object) -> str:
     """Return a declared uv artifact hash without exposing its download location."""
     if not isinstance(artifact, dict):
-        raise ValueError("Invalid uv artifact")
+        raise TypeError("Invalid uv artifact")
     digest = artifact.get("hash")
     if not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
         raise ValueError("Missing or unsupported uv artifact digest")
